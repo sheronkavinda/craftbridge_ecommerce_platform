@@ -66,7 +66,6 @@ export class AccountShellComponent implements OnInit {
   }
 
   readonly navItems: AccountNavItem[] = [
-    // TODO(member-04): /orders is owned by Member 04's buyer orders page.
     { id: 'orders', label: 'Orders', route: '/orders', icon: 'box' },
     { id: 'payments', label: 'Payments', route: '/payments/history', icon: 'card' },
     // Route arrives in Step 9.

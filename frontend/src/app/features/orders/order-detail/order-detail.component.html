@@ -1,0 +1,300 @@
+<app-account-shell activeItem="orders">
+  @if (loading()) {
+    <div
+      role="status"
+      data-testid="order-detail-loading"
+      class="rounded-2xl border border-line bg-surface p-8 text-center text-sm text-ink-secondary"
+    >
+      Loading order details&hellip;
+    </div>
+  } @else if (error()) {
+    <div
+      role="alert"
+      data-testid="order-detail-error"
+      class="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-900"
+    >
+      <p class="text-sm font-medium">{{ error() }}</p>
+      <a
+        routerLink="/orders"
+        class="mt-4 inline-flex items-center justify-center rounded-xl bg-navy text-white text-sm font-semibold px-5 py-2.5"
+      >
+        &larr; All Orders
+      </a>
+    </div>
+  } @else if (order(); as ord) {
+    <div class="space-y-6">
+      <!-- Top Header -->
+      <div>
+        <a
+          routerLink="/orders"
+          class="inline-flex items-center gap-1.5 text-xs font-semibold text-navy hover:text-terracotta"
+        >
+          <span aria-hidden="true">&larr;</span>
+          <span>All Orders</span>
+        </a>
+
+        <div class="mt-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-3">
+              <h1
+                data-testid="order-detail-heading"
+                class="font-serif-display text-3xl sm:text-4xl font-bold text-navy tracking-tight"
+              >
+                Order #{{ ord.id }}
+              </h1>
+              <span
+                data-testid="order-detail-status"
+                class="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold"
+                [class]="statusChipClasses(ord.status)"
+              >
+                {{ formatStatusLabel(ord.status) }}
+              </span>
+            </div>
+            <p class="mt-1 text-xs sm:text-sm text-ink-secondary">
+              Placed on {{ ord.created_at | date: 'MMMM d, y' }}
+              <span class="mx-1.5" aria-hidden="true">|</span>
+              {{ totalItemCount() }} {{ totalItemCount() === 1 ? 'item' : 'items' }} from
+              {{ ord.seller_orders.length }}
+              {{ ord.seller_orders.length === 1 ? 'artisan' : 'artisans' }}
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4">
+            <div class="text-left lg:text-right">
+              <div class="text-xs text-ink-secondary">Total</div>
+              <div class="text-2xl font-bold text-navy" data-testid="order-detail-total">
+                {{ ord.grand_total_cents | money: ord.currency }}
+              </div>
+            </div>
+
+            @if (canDownloadReceipt()) {
+              <button
+                type="button"
+                data-testid="download-receipt-btn"
+                [disabled]="downloadingReceipt()"
+                (click)="downloadReceipt()"
+                class="inline-flex items-center gap-2 rounded-xl bg-terracotta hover:bg-terracotta-700 disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
+              >
+                {{ downloadingReceipt() ? 'Downloading…' : 'Download receipt' }}
+              </button>
+            }
+
+            @if (canCancelOrder()) {
+              <button
+                type="button"
+                data-testid="cancel-order-btn"
+                [disabled]="cancellingOrder()"
+                (click)="cancelOrder()"
+                class="inline-flex items-center rounded-xl border border-red-300 bg-white hover:bg-red-50 disabled:opacity-50 text-red-700 text-sm font-semibold px-4 py-2.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
+              >
+                {{ cancellingOrder() ? 'Cancelling…' : 'Cancel order' }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (actionError()) {
+        <div
+          role="alert"
+          data-testid="order-detail-action-error"
+          class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          {{ actionError() }}
+        </div>
+      }
+
+      <!-- Shipment Cards -->
+      <div class="space-y-5">
+        @for (card of shipmentCards(); track card.sellerOrder.id; let i = $index) {
+          <section
+            data-testid="shipment-card"
+            class="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-5"
+          >
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
+              <div>
+                <h2 class="text-base font-bold text-navy">
+                  Shipment {{ i + 1 }} of {{ shipmentCards().length }}
+                </h2>
+                <p class="mt-0.5 text-xs text-ink-secondary">
+                  Sold and shipped by
+                  <strong class="font-semibold text-ink">{{ card.sellerOrder.shop_name }}</strong>
+                </p>
+              </div>
+
+              <span
+                class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold"
+                [class]="statusChipClasses(card.tracking?.fulfillment_status || card.sellerOrder.status)"
+              >
+                {{ formatStatusLabel(card.tracking?.fulfillment_status || card.sellerOrder.status) }}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <!-- Items -->
+              <div class="lg:col-span-7 space-y-3">
+                @for (item of card.sellerOrder.items; track item.id) {
+                  <div class="flex items-center gap-4">
+                    <div
+                      class="w-16 h-16 rounded-xl bg-cream-100 border border-line flex items-center justify-center shrink-0 text-[10px] font-semibold text-ink-secondary"
+                      aria-hidden="true"
+                    >
+                      Craft
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <p class="font-semibold text-navy truncate">{{ item.title }}</p>
+                      <p class="text-xs text-ink-secondary">
+                        Qty {{ item.quantity }} · {{ item.unit_price_cents | money: ord.currency }} each
+                      </p>
+                      <p class="mt-0.5 text-sm font-bold text-navy">
+                        {{ item.line_total_cents | money: ord.currency }}
+                      </p>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <!-- Tracking panel -->
+              <div class="lg:col-span-5">
+                @if (card.tracking?.tracking_number) {
+                  <div class="rounded-xl border border-line bg-cream/60 p-4 text-xs space-y-1.5" data-testid="tracking-details">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-ink-secondary">Tracking number</span>
+                      <span class="font-bold text-navy">{{ card.tracking?.tracking_number }}</span>
+                    </div>
+                    @if (card.tracking?.carrier) {
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-ink-secondary">Carrier</span>
+                        <span class="font-semibold text-ink">{{ card.tracking?.carrier }}</span>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div
+                    data-testid="tracking-pending-notice"
+                    class="rounded-xl border border-line bg-cream-100/70 px-4 py-3 text-xs text-ink-secondary"
+                  >
+                    Tracking information will be available once your order ships
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- 4-step timeline: Paid > Processing > Shipped > Delivered -->
+            <ol
+              aria-label="Shipment progress"
+              data-testid="shipment-timeline"
+              class="pt-3 border-t border-line grid grid-cols-2 sm:grid-cols-4 gap-3"
+            >
+              @for (step of card.steps; track step.key) {
+                <li class="flex items-start gap-2.5">
+                  <span
+                    class="mt-0.5 inline-flex w-5 h-5 rounded-full items-center justify-center text-[11px] font-bold shrink-0"
+                    [class]="
+                      step.done
+                        ? 'bg-emerald-700 text-white'
+                        : step.active
+                          ? 'bg-amber-500 text-white'
+                          : 'border border-line bg-surface text-ink-secondary'
+                    "
+                    aria-hidden="true"
+                  >
+                    @if (step.done) {
+                      &#10003;
+                    } @else {
+                      &bull;
+                    }
+                  </span>
+                  <div class="min-w-0">
+                    <div
+                      class="text-xs font-semibold"
+                      [class]="step.done || step.active ? 'text-navy' : 'text-ink-secondary'"
+                    >
+                      {{ step.label }}
+                    </div>
+                    @if (step.at) {
+                      <div class="text-[11px] text-ink-secondary">
+                        {{ step.at | date: 'MMM d, y' }}
+                      </div>
+                    }
+                  </div>
+                </li>
+              }
+            </ol>
+          </section>
+        }
+      </div>
+
+      <!-- Bottom 3 Summary Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <!-- Shipping to -->
+        <section class="rounded-2xl border border-line bg-surface p-5 shadow-xs space-y-2 text-xs">
+          <h2 class="text-sm font-bold text-navy">Shipping to</h2>
+          @if (ord.address_snapshot; as addr) {
+            <div class="text-ink space-y-0.5 leading-relaxed" data-testid="order-shipping-address">
+              <p class="font-semibold">{{ addr.full_name }}</p>
+              <p>
+                {{ addr.address_line1 }}@if (addr.address_line2) {, {{ addr.address_line2 }}}
+              </p>
+              <p>{{ addr.city }}, {{ addr.state }} {{ addr.postal_code }}</p>
+              <p>{{ addr.country_code === 'US' ? 'United States' : addr.country_code }}</p>
+              @if (addr.phone) {
+                <p class="text-ink-secondary">{{ addr.phone }}</p>
+              }
+            </div>
+          } @else {
+            <p class="text-ink-secondary">Address snapshot unavailable.</p>
+          }
+        </section>
+
+        <!-- Payment -->
+        <section class="rounded-2xl border border-line bg-surface p-5 shadow-xs space-y-2 text-xs">
+          <h2 class="text-sm font-bold text-navy">Payment</h2>
+          <p class="font-semibold text-ink">PayHere Sandbox</p>
+          <p class="text-ink-secondary">
+            Status: <strong class="text-ink">{{ formatStatusLabel(ord.payment_status) }}</strong>
+          </p>
+          @if (ord.status.toLowerCase() === 'pending_payment' && ord.expires_at) {
+            <p class="text-ink-secondary" data-testid="order-expires-at">
+              Expires {{ ord.expires_at | date: 'MMM d, y, h:mm a' }}
+            </p>
+          }
+          @if (canPayNow()) {
+            <a
+              [routerLink]="['/payments/redirect', ord.id]"
+              data-testid="pay-now-link"
+              class="mt-2 inline-flex items-center justify-center rounded-xl bg-terracotta hover:bg-terracotta-700 text-white font-semibold text-xs px-4 py-2 transition-colors"
+            >
+              Pay now
+            </a>
+          }
+        </section>
+
+        <!-- Order summary -->
+        <section class="rounded-2xl border border-line bg-surface p-5 shadow-xs space-y-2 text-xs">
+          <h2 class="text-sm font-bold text-navy">Order summary</h2>
+          <dl class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <dt class="text-ink-secondary">Items ({{ totalItemCount() }})</dt>
+              <dd class="font-semibold text-ink">
+                {{ ord.subtotal_cents | money: ord.currency }}
+              </dd>
+            </div>
+            <div class="flex items-center justify-between">
+              <dt class="text-ink-secondary">
+                Shipping ({{ ord.seller_orders.length }} {{ ord.seller_orders.length === 1 ? 'shipment' : 'shipments' }})
+              </dt>
+              <dd class="font-semibold text-ink">
+                {{ ord.shipping_total_cents | money: ord.currency }}
+              </dd>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-line text-sm font-bold text-navy">
+              <dt>Total ({{ ord.currency }})</dt>
+              <dd>{{ ord.grand_total_cents | money: ord.currency }}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+    </div>
+  }
+</app-account-shell>

@@ -1,6 +1,7 @@
 
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
+import { authGuard } from './core/guards/auth.guard';
 import { ACCOUNT_ROUTES } from './features/account/account.routes';
 
 export const routes: Routes = [
@@ -11,6 +12,28 @@ export const routes: Routes = [
   {
     path: 'cart',
     loadComponent: () => import('./features/cart/cart-page').then(m => m.CartPage),
+  },
+  {
+    path: 'checkout',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/orders/checkout/checkout.component').then((m) => m.CheckoutComponent),
+  },
+  {
+    path: 'orders',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/orders/orders-list/orders-list.component').then(
+        (m) => m.OrdersListComponent,
+      ),
+  },
+  {
+    path: 'orders/:id',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/orders/order-detail/order-detail.component').then(
+        (m) => m.OrderDetailComponent,
+      ),
   },
   ...ACCOUNT_ROUTES,
   // Public Home Page
