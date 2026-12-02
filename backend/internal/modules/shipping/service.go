@@ -25,15 +25,34 @@ func NewService(db *pgxpool.Pool) *Service {
 	return &Service{db: db}
 }
 
+type SellerOrderItem struct {
+	ID             int64  `json:"id"`
+	ProductID      int64  `json:"product_id"`
+	Title          string `json:"title"`
+	UnitPriceCents int64  `json:"unit_price_cents"`
+	Quantity       int32  `json:"quantity"`
+	LineTotalCents int64  `json:"line_total_cents"`
+}
+
 type SellerOrderView struct {
-	ID              int64           `json:"id"`
-	OrderID         int64           `json:"order_id"`
-	ShopID          int64           `json:"shop_id"`
-	SubtotalCents   int64           `json:"subtotal_cents"`
-	ShippingCents   int64           `json:"shipping_cents"`
-	Status          string          `json:"status"`
-	PaymentStatus   string          `json:"payment_status"`
-	AddressSnapshot json.RawMessage `json:"address_snapshot"`
+	ID              int64             `json:"id"`
+	OrderID         int64             `json:"order_id"`
+	ShopID          int64             `json:"shop_id"`
+	ShopName        string            `json:"shop_name"`
+	SubtotalCents   int64             `json:"subtotal_cents"`
+	ShippingCents   int64             `json:"shipping_cents"`
+	Currency        string            `json:"currency"`
+	Status          string            `json:"status"`
+	PaymentStatus   string            `json:"payment_status"`
+	BuyerName       string            `json:"buyer_name"`
+	CreatedAt       time.Time         `json:"created_at"`
+	AddressSnapshot json.RawMessage   `json:"address_snapshot"`
+	Items           []SellerOrderItem `json:"items"`
+	Carrier         *string           `json:"carrier,omitempty"`
+	TrackingNumber  *string           `json:"tracking_number,omitempty"`
+	ShippedAt       *time.Time        `json:"shipped_at,omitempty"`
+	DeliveredAt     *time.Time        `json:"delivered_at,omitempty"`
+	Events          []ShipmentEvent   `json:"events"`
 }
 
 type FulfillmentRequest struct {
@@ -67,45 +86,145 @@ func (s *Service) ListSellerOrders(
 		return nil, ErrInvalidShipment
 	}
 
+	return s.querySellerOrders(ctx, sellerUserID, 0)
+}
+
+// GetSellerOrder returns a single seller suborder owned by the authenticated seller.
+func (s *Service) GetSellerOrder(
+	ctx context.Context,
+	sellerUserID, sellerOrderID int64,
+) (*SellerOrderView, error) {
+	if sellerUserID <= 0 || sellerOrderID <= 0 {
+		return nil, ErrInvalidShipment
+	}
+
+	items, err := s.querySellerOrders(ctx, sellerUserID, sellerOrderID)
+	if err != nil {
+		return nil, err
+	}
+	if len(items) == 0 {
+		return nil, ErrShipmentNotFound
+	}
+	return &items[0], nil
+}
+
+func (s *Service) querySellerOrders(
+	ctx context.Context,
+	sellerUserID, sellerOrderID int64,
+) ([]SellerOrderView, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT so.id, so.order_id, so.shop_id,
+		SELECT so.id, so.order_id, so.shop_id, shop.name,
 		       so.subtotal_cents, so.shipping_cents,
-		       so.status, o.payment_status,
-		       o.address_snapshot::text
+		       o.currency, so.status, o.payment_status,
+		       COALESCE(NULLIF(o.address_snapshot->>'full_name', ''), COALESCE(u.name, ''), ''),
+		       so.created_at,
+		       o.address_snapshot::text,
+		       sh.carrier, sh.tracking_number, sh.shipped_at, sh.delivered_at, sh.id
 		FROM seller_orders so
 		JOIN shops shop ON shop.id = so.shop_id
 		JOIN orders o ON o.id = so.order_id
+		LEFT JOIN users u ON u.id = o.buyer_id
+		LEFT JOIN shipments sh ON sh.seller_order_id = so.id
 		WHERE shop.owner_user_id = $1
 		  AND o.payment_status = 'paid'
+		  AND ($2::bigint = 0 OR so.id = $2)
 		ORDER BY so.created_at DESC, so.id DESC
 		LIMIT 100
-	`, sellerUserID)
+	`, sellerUserID, sellerOrderID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	result := make([]SellerOrderView, 0)
+	type rowBundle struct {
+		View       SellerOrderView
+		ShipmentID *int64
+	}
+
+	bundles := make([]rowBundle, 0)
 
 	for rows.Next() {
-		var item SellerOrderView
+		var b rowBundle
 		var address string
 
 		err := rows.Scan(
-			&item.ID, &item.OrderID, &item.ShopID,
-			&item.SubtotalCents, &item.ShippingCents,
-			&item.Status, &item.PaymentStatus,
-			&address,
+			&b.View.ID, &b.View.OrderID, &b.View.ShopID, &b.View.ShopName,
+			&b.View.SubtotalCents, &b.View.ShippingCents,
+			&b.View.Currency, &b.View.Status, &b.View.PaymentStatus,
+			&b.View.BuyerName, &b.View.CreatedAt, &address,
+			&b.View.Carrier, &b.View.TrackingNumber, &b.View.ShippedAt, &b.View.DeliveredAt, &b.ShipmentID,
 		)
 		if err != nil {
 			return nil, err
 		}
 
-		item.AddressSnapshot = json.RawMessage(address)
-		result = append(result, item)
+		b.View.AddressSnapshot = json.RawMessage(address)
+		b.View.Items = make([]SellerOrderItem, 0)
+		b.View.Events = make([]ShipmentEvent, 0)
+		bundles = append(bundles, b)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
-	return result, rows.Err()
+	result := make([]SellerOrderView, 0, len(bundles))
+	for _, b := range bundles {
+		itemRows, itemErr := s.db.Query(ctx, `
+			SELECT id, product_id, product_title_snapshot,
+			       unit_price_cents, quantity, line_total_cents
+			FROM order_items
+			WHERE seller_order_id = $1
+			ORDER BY id
+		`, b.View.ID)
+		if itemErr != nil {
+			return nil, itemErr
+		}
+		for itemRows.Next() {
+			var it SellerOrderItem
+			if scanErr := itemRows.Scan(
+				&it.ID, &it.ProductID, &it.Title,
+				&it.UnitPriceCents, &it.Quantity, &it.LineTotalCents,
+			); scanErr != nil {
+				itemRows.Close()
+				return nil, scanErr
+			}
+			b.View.Items = append(b.View.Items, it)
+		}
+		if err := itemRows.Err(); err != nil {
+			itemRows.Close()
+			return nil, err
+		}
+		itemRows.Close()
+
+		if b.ShipmentID != nil {
+			evRows, evErr := s.db.Query(ctx, `
+				SELECT status, COALESCE(note, ''), created_at
+				FROM shipment_events
+				WHERE shipment_id = $1
+				ORDER BY created_at, id
+			`, *b.ShipmentID)
+			if evErr != nil {
+				return nil, evErr
+			}
+			for evRows.Next() {
+				var ev ShipmentEvent
+				if scanErr := evRows.Scan(&ev.Status, &ev.Note, &ev.CreatedAt); scanErr != nil {
+					evRows.Close()
+					return nil, scanErr
+				}
+				b.View.Events = append(b.View.Events, ev)
+			}
+			if err := evRows.Err(); err != nil {
+				evRows.Close()
+				return nil, err
+			}
+			evRows.Close()
+		}
+
+		result = append(result, b.View)
+	}
+
+	return result, nil
 }
 
 // Update seller fulfilment after verified payment.
