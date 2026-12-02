@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { CanActivateFn, Routes, Router } from '@angular/router';
 import { map, catchError, of } from 'rxjs';
 import { authGuard } from '../../core/guards/auth.guard';
+import { roleGuard } from '../../core/guards/role.guard';
 import { SellerApi } from './seller-api.service';
 const shopOwner: CanActivateFn = () => {
   const router = inject(Router);
@@ -43,7 +44,13 @@ export const sellerRoutes: Routes = [
   },
   {
     path: 'orders',
-    canActivate: [authGuard, shopOwner],
+    canActivate: [authGuard, roleGuard('seller'), shopOwner],
     loadComponent: () => import('./seller-orders').then((m) => m.SellerOrders),
+  },
+  {
+    path: 'orders/:id',
+    canActivate: [authGuard, roleGuard('seller'), shopOwner],
+    loadComponent: () =>
+      import('./seller-order-detail').then((m) => m.SellerOrderDetail),
   },
 ];

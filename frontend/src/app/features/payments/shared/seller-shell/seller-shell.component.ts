@@ -64,9 +64,9 @@ export class SellerShellComponent implements OnInit {
   }
 
   readonly navItems: readonly SellerNavItem[] = [
-    { id: 'dashboard', label: 'Dashboard', route: null },
-    { id: 'products', label: 'My Products', route: null },
-    { id: 'orders', label: 'Orders', route: null },
+    { id: 'dashboard', label: 'Dashboard', route: '/seller/dashboard' },
+    { id: 'products', label: 'My Products', route: '/seller/dashboard' },
+    { id: 'orders', label: 'Orders', route: '/seller/orders' },
     { id: 'earnings', label: 'Earnings', route: '/payments/seller-earnings' },
     { id: 'messages', label: 'Messages', route: null },
     { id: 'reviews', label: 'Reviews', route: null },

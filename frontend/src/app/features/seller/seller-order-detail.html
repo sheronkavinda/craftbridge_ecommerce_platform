@@ -1,0 +1,296 @@
+<app-seller-shell activeItem="orders">
+  @if (loading()) {
+    <div
+      role="status"
+      data-testid="seller-order-loading"
+      class="rounded-2xl border border-line bg-surface p-8 text-center text-sm text-ink-secondary"
+    >
+      Loading suborder details&hellip;
+    </div>
+  } @else if (loadError()) {
+    <div
+      role="alert"
+      data-testid="seller-order-load-error"
+      class="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-900"
+    >
+      <p class="text-sm font-medium">{{ loadError() }}</p>
+      <a
+        routerLink="/seller/orders"
+        class="mt-4 inline-flex items-center justify-center rounded-xl bg-navy text-white text-sm font-semibold px-5 py-2.5"
+      >
+        &larr; Back to orders
+      </a>
+    </div>
+  } @else if (order(); as o) {
+    <div class="space-y-6">
+      <!-- Breadcrumb + Header -->
+      <div>
+        <nav aria-label="Breadcrumb" class="text-xs text-ink-secondary flex items-center gap-1.5">
+          <a routerLink="/seller/orders" class="hover:text-terracotta font-medium">Orders</a>
+          <span aria-hidden="true">&gt;</span>
+          <span>#{{ o.order_id }}</span>
+          <span aria-hidden="true">&gt;</span>
+          <span class="font-semibold text-ink">#{{ o.id }}</span>
+        </nav>
+
+        <div class="mt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1
+              data-testid="seller-order-heading"
+              class="font-serif-display text-3xl sm:text-4xl font-bold text-navy tracking-tight"
+            >
+              Suborder #{{ o.id }}
+            </h1>
+            <p class="mt-1 text-xs sm:text-sm text-ink-secondary">
+              Parent Order #{{ o.order_id }}
+              <span class="mx-1.5" aria-hidden="true">|</span>
+              Placed on {{ o.created_at | date: 'MMM d, y' }}
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span
+              data-testid="seller-order-payment-chip"
+              class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-900 px-3.5 py-1 text-xs font-semibold"
+            >
+              {{ formatLabel(o.payment_status) }}
+            </span>
+            <span
+              data-testid="seller-order-status-chip"
+              class="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold"
+              [class]="statusClasses(o.status)"
+            >
+              {{ formatLabel(o.status) }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      @if (submitSuccess()) {
+        <div
+          role="status"
+          data-testid="fulfillment-success-banner"
+          class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+        >
+          {{ submitSuccess() }}
+        </div>
+      }
+
+      @if (submitError()) {
+        <div
+          role="alert"
+          data-testid="fulfillment-error-banner"
+          class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+        >
+          {{ submitError() }}
+        </div>
+      }
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Column: Items, Pricing Summary, Shipment Details -->
+        <div class="lg:col-span-7 space-y-5">
+          <!-- Order items -->
+          <section class="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">
+            <h2 class="text-base font-bold text-navy">
+              Order items ({{ totalItemCount() }})
+            </h2>
+
+            <div class="divide-y divide-line">
+              @for (item of o.items; track item.id) {
+                <div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-4">
+                  <div class="flex items-center gap-4 min-w-0">
+                    <div
+                      class="w-16 h-16 rounded-xl bg-cream-100 border border-line flex items-center justify-center shrink-0 text-[10px] font-semibold text-ink-secondary"
+                      aria-hidden="true"
+                    >
+                      Craft
+                    </div>
+                    <div class="min-w-0">
+                      <p class="font-semibold text-navy truncate">{{ item.title }}</p>
+                      <p class="text-xs text-ink-secondary">{{ o.shop_name }}</p>
+                      <p class="mt-1 text-sm font-semibold text-navy">
+                        {{ item.unit_price_cents | money: (o.currency || 'USD') }}
+                      </p>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <p class="text-xs text-ink-secondary">Qty: {{ item.quantity }}</p>
+                    <p class="mt-1 text-sm font-bold text-navy">
+                      {{ item.line_total_cents | money: (o.currency || 'USD') }}
+                    </p>
+                  </div>
+                </div>
+              } @empty {
+                <p class="text-xs text-ink-secondary">No line items recorded.</p>
+              }
+            </div>
+          </section>
+
+          <!-- Pricing summary -->
+          <section class="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-3">
+            <h2 class="text-base font-bold text-navy">
+              Pricing summary ({{ o.shop_name }})
+            </h2>
+
+            <dl class="space-y-2 text-sm">
+              <div class="flex items-center justify-between">
+                <dt class="text-ink-secondary">
+                  Item total ({{ totalItemCount() }} {{ totalItemCount() === 1 ? 'item' : 'items' }})
+                </dt>
+                <dd class="font-semibold text-ink">
+                  {{ o.subtotal_cents | money: (o.currency || 'USD') }}
+                </dd>
+              </div>
+              <div class="flex items-center justify-between">
+                <dt class="text-ink-secondary">Shipping (Sri Lanka &rarr; United States)</dt>
+                <dd class="font-semibold text-ink">
+                  {{ o.shipping_cents | money: (o.currency || 'USD') }}
+                </dd>
+              </div>
+              <div class="flex items-center justify-between pt-3 border-t border-line font-bold text-navy text-base">
+                <dt>Suborder total</dt>
+                <dd data-testid="seller-suborder-total">
+                  {{ suborderTotalCents() | money: (o.currency || 'USD') }}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <!-- Shipment details / Mark as shipped form -->
+          <section class="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">
+            <h2 class="text-base font-bold text-navy">Shipment details</h2>
+
+            <form [formGroup]="shipmentForm" (ngSubmit)="markAsShipped()" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label class="block text-xs font-semibold text-ink">
+                  Carrier *
+                  <select
+                    formControlName="carrier"
+                    data-testid="carrier-select"
+                    class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  >
+                    @for (c of carrierOptions; track c) {
+                      <option [value]="c">{{ c }}</option>
+                    }
+                  </select>
+                </label>
+
+                <label class="block text-xs font-semibold text-ink">
+                  Tracking number *
+                  <input
+                    type="text"
+                    formControlName="tracking_number"
+                    data-testid="tracking-number-input"
+                    placeholder="LK123456789"
+                    class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  />
+                </label>
+              </div>
+
+              <label class="block text-xs font-semibold text-ink">
+                Dispatch note (optional)
+                <input
+                  type="text"
+                  formControlName="note"
+                  placeholder="Dispatched via air mail"
+                  class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                />
+              </label>
+
+              <button
+                type="submit"
+                data-testid="mark-shipped-btn"
+                [disabled]="!canMarkAsShipped() || shipmentForm.invalid"
+                class="w-full inline-flex items-center justify-center rounded-xl bg-terracotta hover:bg-terracotta-700 disabled:bg-stone-300 disabled:text-stone-600 text-white font-semibold text-sm px-6 py-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer disabled:cursor-not-allowed"
+              >
+                {{ submitting() ? 'Updating shipment…' : 'Mark as shipped' }}
+              </button>
+
+              @if (canMarkAsDelivered()) {
+                <button
+                  type="button"
+                  data-testid="mark-delivered-btn"
+                  [disabled]="submitting()"
+                  (click)="markAsDelivered()"
+                  class="w-full inline-flex items-center justify-center rounded-xl border border-navy text-navy hover:bg-cream-100 disabled:opacity-50 font-semibold text-sm px-6 py-3 transition-colors cursor-pointer"
+                >
+                  Mark as delivered
+                </button>
+              }
+            </form>
+          </section>
+        </div>
+
+        <!-- Right Column: Buyer & delivery address + Order timeline -->
+        <aside class="lg:col-span-5 space-y-5">
+          <section class="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-3">
+            <h2 class="text-base font-bold text-navy">Buyer &amp; delivery address</h2>
+            @if (o.address_snapshot; as addr) {
+              <div class="text-xs text-ink space-y-1 leading-relaxed" data-testid="seller-buyer-address">
+                <p class="text-sm font-bold text-navy">{{ addr.full_name || o.buyer_name }}</p>
+                @if (addr.address_line1) {
+                  <p>
+                    {{ addr.address_line1 }}@if (addr.address_line2) {, {{ addr.address_line2 }}}
+                  </p>
+                }
+                @if (addr.city || addr.state || addr.postal_code) {
+                  <p>{{ addr.city }}, {{ addr.state }} {{ addr.postal_code }}</p>
+                }
+                <p>{{ addr.country_code === 'US' ? 'United States' : addr.country_code }}</p>
+                @if (addr.phone) {
+                  <p class="text-ink-secondary">{{ addr.phone }}</p>
+                }
+              </div>
+            } @else {
+              <p class="text-xs text-ink-secondary">{{ o.buyer_name || 'Customer' }}</p>
+            }
+          </section>
+
+          <section class="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">
+            <h2 class="text-base font-bold text-navy">Order timeline</h2>
+
+            <ol class="space-y-4" data-testid="seller-order-timeline">
+              @for (step of timelineSteps(); track step.key; let last = $last) {
+                <li class="relative flex items-start gap-3">
+                  @if (!last) {
+                    <span
+                      class="absolute left-2.5 top-5 -bottom-4 w-0.5"
+                      [class]="step.done ? 'bg-emerald-600/50' : 'bg-line'"
+                      aria-hidden="true"
+                    ></span>
+                  }
+                  <span
+                    class="relative z-10 mt-0.5 inline-flex w-5 h-5 rounded-full items-center justify-center text-[11px] font-bold shrink-0"
+                    [class]="
+                      step.done
+                        ? 'bg-emerald-700 text-white'
+                        : step.active
+                          ? 'bg-terracotta text-white'
+                          : 'border-2 border-line bg-surface text-ink-secondary'
+                    "
+                    aria-hidden="true"
+                  >
+                    @if (step.done) {
+                      &#10003;
+                    } @else {
+                      &bull;
+                    }
+                  </span>
+                  <div class="min-w-0 text-xs">
+                    <div class="font-semibold text-navy">{{ step.title }}</div>
+                    @if (step.at) {
+                      <div class="text-[11px] text-ink-secondary">
+                        {{ step.at | date: 'MMM d, y, h:mm a' }}
+                      </div>
+                    }
+                    <div class="text-ink-secondary">{{ step.subtitle }}</div>
+                  </div>
+                </li>
+              }
+            </ol>
+          </section>
+        </aside>
+      </div>
+    </div>
+  }
+</app-seller-shell>
