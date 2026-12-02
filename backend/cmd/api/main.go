@@ -348,10 +348,15 @@ func main() {
 	paymentHandler := payment.NewHandler(paymentService)
 
 	refundRepo := refund.NewRepository(dbPool)
+	refundGateway, _ := refund.SelectRefundGateway(
+		cfg.AppEnv,
+		cfg.RefundGatewayMode,
+		&refundGatewayAdapter{refunder: paymentProvider},
+	)
 	refundService := refund.NewService(
 		refundRepo,
 		&refundPaymentReaderAdapter{paymentRepo: paymentRepo},
-		&refundGatewayAdapter{refunder: paymentProvider},
+		refundGateway,
 	)
 	refundService.SetRefundWindowDays(cfg.RefundWindowDays)
 	refundService.SetAuditRecorder(&refundAuditAdapter{auditSvc: auditService})

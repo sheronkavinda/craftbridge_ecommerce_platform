@@ -85,6 +85,7 @@ Loaded in `backend/internal/platform/config/config.go` (`config.Load()`):
 | `PAYMENT_ATTEMPT_TTL_HOURS` | `24` | Maximum age (in hours) after which an unresolved `PENDING` attempt is marked `EXPIRED` |
 | `PAYMENT_RECONCILE_INTERVAL_SECONDS` | `300` | Background reconciliation ticker interval in seconds (`0` disables the background loop) |
 | `REFUND_WINDOW_DAYS` | `30` | Number of days after payment completion during which a buyer can request a refund |
+| `REFUND_GATEWAY_MODE` | `""` | Set to `mock` in local/dev (`APP_ENV != production`) to use the dev-only mock refund gateway (`mock-<refund_id>`, `COMPLETED`); refused in production |
 | `PLATFORM_COMMISSION_PERCENT` | `10` | Platform commission percentage deducted from seller merchandise gross (`0`–`100`) |
 | `PAYOUT_HOLD_DAYS` | `7` | Days after payment completion before a seller's net order earnings move from `Pending` to `Available` |
 
@@ -174,7 +175,8 @@ Defined in `database/migrations/040_payments_refunds.up.sql` (and reversible in 
 - **3-Layer Idempotency**:
   1. If `Idempotency-Key` header matches an existing refund for the same buyer + order, returns the existing refund (`200 OK`). If used for a different order/buyer, returns `409 Conflict`.
   2. If the order already has an open (`PENDING`) refund request without a matching idempotency key, returns `409 Conflict` (`ErrRefundAlreadyOpen`).
-  3. During admin approval (`POST /api/v1/admin/refunds/:id/approve`), `refund.ID` is passed to the provider as the provider idempotency key. Already-`COMPLETED` refunds return immediately without calling the provider again. Only a confirmed provider response marks the refund `COMPLETED`.
+  3. **Admin Approval & Retry Semantics**: All refund approvals go through `POST /api/v1/admin/refunds/:id/approve` (used by the Admin UI; `PATCH /api/v1/admin/refunds/:id/status` only accepts `REJECTED`). `ApproveRefund` atomically transitions `PENDING -> APPROVED` before calling the payment provider with `refund.ID` as the idempotency key. If the provider call fails (e.g. `502`/`503`), the refund remains `APPROVED` in PostgreSQL and re-invoking `POST /api/v1/admin/refunds/:id/approve` ("Retry refund" in the Admin UI) safely retries the provider call without creating a duplicate refund. Already-`COMPLETED`/`PROCESSED` refunds return `200 OK` idempotently.
+  4. **Local Mock vs Live PayHere Refund Gateway**: In non-mock mode, `PayHereSandboxProvider.RefundPayment` requires real `PAYHERE_APP_ID`, `PAYHERE_APP_SECRET`, and `PAYHERE_API_BASE_URL` credentials (OAuth2 + `/merchant/v1/payment/refund`). For local/dev testing without a PayHere account, set `REFUND_GATEWAY_MODE=mock` (logged as a startup `WARNING` and automatically refused when `APP_ENV=production`) to return `COMPLETED` with `provider_refund_reference = "mock-" + idempotency_key`.
 
 ### Receipt Numbering (`receipt/model.go`)
 - Receipts are issued lazily on the first `GET /api/v1/me/orders/:id/receipt` or `/download` request after an order has a `SUCCESS` payment attempt.
@@ -182,9 +184,11 @@ Defined in `database/migrations/040_payments_refunds.up.sql` (and reversible in 
 
 ### Seller Earnings Formula (`payment/earnings.go`, `payment/repository.go`)
 - Only orders with a verified `payment_attempts.status = 'SUCCESS'` are included. Unpaid, `PENDING`, `FAILED`, `EXPIRED`, or `CANCELLED` attempts are never counted as income.
-- Per-order calculation:
-  - `commission_cents = (merchandise_cents * PLATFORM_COMMISSION_PERCENT + 50) / 100` (integer round-half-up)
-  - `net_cents = max(0, merchandise_cents + shipping_cents - commission_cents - completed_refund_cents)`
+- Per-order calculation (commission is charged only on non-refunded merchandise; refunds consume merchandise first, then shipping):
+  - `refunded_merch_cents = min(completed_refund_cents, merchandise_cents)`
+  - `effective_merch_cents = merchandise_cents - refunded_merch_cents`
+  - `commission_cents = (effective_merch_cents * PLATFORM_COMMISSION_PERCENT + 50) / 100` (integer round-half-up)
+  - `net_cents = merchandise_cents + shipping_cents - commission_cents - completed_refund_cents`
 - Bucket classification:
   - **`Pending`**: Net earnings from verified payments completed within the last `PAYOUT_HOLD_DAYS` (default 7 days), minus `paid_cents` not yet absorbed by older available orders.
   - **`Available`**: Net earnings from verified payments completed at least `PAYOUT_HOLD_DAYS` ago, minus `paid_cents` from `seller_payouts`.

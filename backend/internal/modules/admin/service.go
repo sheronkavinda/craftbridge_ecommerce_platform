@@ -254,9 +254,11 @@ func (s *Service) UpdateRefundStatus(ctx context.Context, actorID, actorName, re
 
 	normalizedStatus := strings.ToUpper(strings.TrimSpace(input.Status))
 	switch normalizedStatus {
-	case "APPROVED", "REJECTED", "PROCESSED":
+	case "REJECTED":
+	case "APPROVED", "PROCESSED":
+		return nil, fmt.Errorf("%w: refund approvals must use POST /api/v1/admin/refunds/:id/approve; only REJECTED is supported here", ErrInvalidInput)
 	default:
-		return nil, fmt.Errorf("%w: refund status must be APPROVED, REJECTED, or PROCESSED", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: status must be REJECTED (use POST /api/v1/admin/refunds/:id/approve to approve)", ErrInvalidInput)
 	}
 
 	cleanReason := sanitizeInput(input.Reason, 512)

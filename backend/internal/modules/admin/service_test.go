@@ -441,9 +441,9 @@ func TestService_UpdateSellerStatus(t *testing.T) {
 func TestService_UpdateRefundStatus(t *testing.T) {
 	t.Parallel()
 
-	t.Run("accepts APPROVED, REJECTED, PROCESSED case-insensitively and rejects others", func(t *testing.T) {
+	t.Run("accepts REJECTED case-insensitively and rejects APPROVED, PROCESSED, or unknown statuses", func(t *testing.T) {
 		t.Parallel()
-		for _, valid := range []string{" approved ", "rejected", "Processed"} {
+		for _, valid := range []string{" rejected ", "REJECTED"} {
 			repo := &fakeAdminRepo{}
 			svc := NewService(repo, nil)
 			res, err := svc.UpdateRefundStatus(context.Background(), "admin-001", "Admin", "req-ok", "refund-001", UpdateRefundStatusInput{
@@ -452,19 +452,20 @@ func TestService_UpdateRefundStatus(t *testing.T) {
 			if err != nil {
 				t.Fatalf("status %q returned unexpected err: %v", valid, err)
 			}
-			want := strings.ToUpper(strings.TrimSpace(valid))
-			if res.Status != want {
-				t.Errorf("got status %q, want %q", res.Status, want)
+			if res.Status != "REJECTED" {
+				t.Errorf("got status %q, want REJECTED", res.Status)
 			}
 		}
 
-		repo := &fakeAdminRepo{}
-		svc := NewService(repo, nil)
-		_, err := svc.UpdateRefundStatus(context.Background(), "admin-001", "Admin", "req-bad", "refund-001", UpdateRefundStatusInput{
-			Status: "PENDING",
-		})
-		if !errors.Is(err, ErrInvalidInput) {
-			t.Fatalf("got err %v, want ErrInvalidInput", err)
+		for _, disallowed := range []string{"APPROVED", "PROCESSED", "PENDING"} {
+			repo := &fakeAdminRepo{}
+			svc := NewService(repo, nil)
+			_, err := svc.UpdateRefundStatus(context.Background(), "admin-001", "Admin", "req-bad", "refund-001", UpdateRefundStatusInput{
+				Status: disallowed,
+			})
+			if !errors.Is(err, ErrInvalidInput) {
+				t.Fatalf("status %q: got err %v, want ErrInvalidInput", disallowed, err)
+			}
 		}
 	})
 

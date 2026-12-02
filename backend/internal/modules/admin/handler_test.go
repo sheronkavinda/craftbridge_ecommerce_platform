@@ -138,7 +138,7 @@ func TestHandler_ErrorMappingsAndSuccessEnvelopes(t *testing.T) {
 		}
 		router := setupAdminTestRouter(repo)
 
-		payload := []byte(`{"status":"APPROVED"}`)
+		payload := []byte(`{"status":"REJECTED"}`)
 		req := httptest.NewRequest(http.MethodPatch, "/api/v1/admin/refunds/refund-003/status", bytes.NewReader(payload))
 		req.Header.Set("Content-Type", "application/json")
 		addAdminDevHeaders(req)
