@@ -45,6 +45,60 @@ export interface Movement {
   reserved_delta: number;
   actor_user_id: number | null;
 }
+
+export interface SellerOrderItem {
+  id: number;
+  product_id: number;
+  title: string;
+  unit_price_cents: number;
+  quantity: number;
+  line_total_cents: number;
+}
+
+export interface SellerAddressSnapshot {
+  full_name?: string;
+  phone?: string;
+  address_line1?: string;
+  address_line2?: string;
+  city?: string;
+  state?: string;
+  postal_code?: string;
+  country_code?: string;
+}
+
+export interface SellerShipmentEvent {
+  status: string;
+  note: string;
+  created_at: string;
+}
+
+export interface SellerOrder {
+  id: number;
+  order_id: number;
+  shop_id: number;
+  shop_name: string;
+  subtotal_cents: number;
+  shipping_cents: number;
+  currency: string;
+  status: 'pending_payment' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | string;
+  payment_status: 'pending' | 'paid' | 'failed' | string;
+  buyer_name: string;
+  created_at: string;
+  address_snapshot: SellerAddressSnapshot | null;
+  items: SellerOrderItem[];
+  carrier?: string | null;
+  tracking_number?: string | null;
+  shipped_at?: string | null;
+  delivered_at?: string | null;
+  events: SellerShipmentEvent[];
+}
+
+export interface UpdateFulfillmentRequest {
+  status: 'shipped' | 'delivered';
+  carrier?: string;
+  tracking_number?: string;
+  note?: string;
+}
 export function toCents(text: string): number | null {
   const parts = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text.trim());
   if (!parts) return null;

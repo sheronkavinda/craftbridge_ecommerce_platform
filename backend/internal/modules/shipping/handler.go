@@ -1,6 +1,7 @@
 package shipping
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
@@ -9,11 +10,20 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type Handler struct {
-	service *Service
+type ServiceContract interface {
+	ListSellerOrders(ctx context.Context, sellerUserID int64) ([]SellerOrderView, error)
+	GetSellerOrder(ctx context.Context, sellerUserID, sellerOrderID int64) (*SellerOrderView, error)
+	UpdateFulfillment(ctx context.Context, sellerUserID, sellerOrderID int64, req FulfillmentRequest) error
+	GetBuyerTracking(ctx context.Context, buyerID, orderID int64) ([]TrackingInfo, error)
+	GetSellerShippingRate(ctx context.Context, userID int64, country string) (*ShippingRate, error)
+	UpsertSellerShippingRate(ctx context.Context, userID int64, country string, req UpsertShippingRateRequest) (*ShippingRate, error)
 }
 
-func NewHandler(service *Service) *Handler {
+type Handler struct {
+	service ServiceContract
+}
+
+func NewHandler(service ServiceContract) *Handler {
 	return &Handler{service: service}
 }
 
@@ -76,6 +86,31 @@ func (h *Handler) ListSellerOrders(c *gin.Context) {
 	}
 
 	c.JSON(200, gin.H{"items": result})
+}
+
+// GET /api/v1/seller/orders/:id
+func (h *Handler) GetSellerOrder(c *gin.Context) {
+	userID, ok := authenticatedUser(c)
+	if !ok {
+		c.JSON(401, gin.H{"error": "Authentication required"})
+		return
+	}
+
+	sellerOrderID, valid := pathID(c)
+	if !valid {
+		shippingError(c, ErrInvalidShipment)
+		return
+	}
+
+	result, err := h.service.GetSellerOrder(
+		c.Request.Context(), userID, sellerOrderID,
+	)
+	if err != nil {
+		shippingError(c, err)
+		return
+	}
+
+	c.JSON(200, gin.H{"item": result})
 }
 
 // PATCH /api/v1/seller/orders/:id/fulfillment
@@ -146,6 +181,7 @@ func RegisterRoutes(
 	sellerRoutes := api.Group("/seller/orders")
 	sellerRoutes.Use(authenticate)
 	sellerRoutes.GET("", handler.ListSellerOrders)
+	sellerRoutes.GET("/:id", handler.GetSellerOrder)
 	sellerRoutes.PATCH(
 		"/:id/fulfillment",
 		handler.UpdateFulfillment,

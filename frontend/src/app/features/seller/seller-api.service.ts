@@ -8,7 +8,9 @@ import {
   Photo,
   Product,
   ProductDetails,
+  SellerOrder,
   Shop,
+  UpdateFulfillmentRequest,
 } from './seller.models';
 
 @Injectable({ providedIn: 'root' })
@@ -39,8 +41,15 @@ export class SellerApi {
     return this.http.post<{ shop: Shop }>(this.seller + '/shop/images/' + kind, this.form(file));
   }
   orders() {
-    return this.http.get<{ items: { id: number; order_id: number; status: string }[] }>(
-      this.seller + '/orders',
+    return this.http.get<{ items: SellerOrder[] }>(this.seller + '/orders');
+  }
+  order(id: number) {
+    return this.http.get<{ item: SellerOrder }>(this.seller + '/orders/' + id);
+  }
+  updateFulfillment(id: number, body: UpdateFulfillmentRequest) {
+    return this.http.patch<{ message: string }>(
+      this.seller + '/orders/' + id + '/fulfillment',
+      body,
     );
   }
   categories() {
