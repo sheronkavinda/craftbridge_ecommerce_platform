@@ -76,11 +76,11 @@ func TestSellerEarnings_CalculationIsolationRangeAndRBAC(t *testing.T) {
 
 	// Hold boundary is 7 days (holdCutoff = now - 7d):
 	// - Order A (paid 2 days ago): within hold (< 7d) -> Pending
-	//   merchandise = 10000, shipping = 500, commission(10%) = 1000, completed_refund = 0 -> net = 9500 (COMPLETED)
+	//   merchandise = 10000, shipping = 500, completed_refund = 0, effective_merch = 10000, commission(10%) = 1000 -> net = 9500 (COMPLETED)
 	// - Order B (paid 10 days ago): older than hold (>= 7d) -> Available
-	//   merchandise = 20000, shipping = 0, commission(10%) = 2000, completed_refund = 5000 -> net = 13000 (COMPLETED)
+	//   merchandise = 20000, shipping = 0, completed_refund = 5000, effective_merch = 15000, commission(10%) = 1500 -> net = 13500 (COMPLETED)
 	// - Order C (paid 45 days ago): older than 30d range, but included in all-time summary Available!
-	//   merchandise = 5000, shipping = 0, commission(10%) = 500, completed_refund = 5000 (full refund) -> net = -500 (REFUNDED clawback)
+	//   merchandise = 5000, shipping = 0, completed_refund = 5000 (full refund), effective_merch = 0, commission(10%) = 0 -> net = 0 (REFUNDED)
 	salesReader := &fakeSellerSalesReader{
 		sellerMap: map[string]string{
 			"seller-u1": "seller-001",
@@ -170,13 +170,13 @@ func TestSellerEarnings_CalculationIsolationRangeAndRBAC(t *testing.T) {
 
 		// Summary is all-time:
 		// Pending = Order A (9500)
-		// Available = Order B (13000) + Order C (-500) = 12500
+		// Available = Order B (13500) + Order C (0) = 13500
 		// Paid = 0 (no payouts table)
 		if resp.Data.Summary.PendingCents != 9500 {
 			t.Errorf("got pending_cents %d, want 9500", resp.Data.Summary.PendingCents)
 		}
-		if resp.Data.Summary.AvailableCents != 12500 {
-			t.Errorf("got available_cents %d, want 12500", resp.Data.Summary.AvailableCents)
+		if resp.Data.Summary.AvailableCents != 13500 {
+			t.Errorf("got available_cents %d, want 13500", resp.Data.Summary.AvailableCents)
 		}
 		if resp.Data.Summary.PaidCents != 0 || len(resp.Data.Payouts) != 0 {
 			t.Errorf("expected paid_cents=0 and empty payouts, got %d / %v", resp.Data.Summary.PaidCents, resp.Data.Payouts)
@@ -189,7 +189,7 @@ func TestSellerEarnings_CalculationIsolationRangeAndRBAC(t *testing.T) {
 		if resp.Data.Transactions[0].OrderID != "order-A" || resp.Data.Transactions[0].NetCents != 9500 || resp.Data.Transactions[0].Status != "COMPLETED" {
 			t.Errorf("unexpected tx[0]: %+v", resp.Data.Transactions[0])
 		}
-		if resp.Data.Transactions[1].OrderID != "order-B" || resp.Data.Transactions[1].NetCents != 13000 {
+		if resp.Data.Transactions[1].OrderID != "order-B" || resp.Data.Transactions[1].CommissionCents != 1500 || resp.Data.Transactions[1].NetCents != 13500 {
 			t.Errorf("unexpected tx[1]: %+v", resp.Data.Transactions[1])
 		}
 	})
@@ -216,8 +216,8 @@ func TestSellerEarnings_CalculationIsolationRangeAndRBAC(t *testing.T) {
 			t.Fatalf("unexpected page 2 meta/transactions: meta=%+v len=%d", resp.Meta, len(resp.Data.Transactions))
 		}
 		txC := resp.Data.Transactions[0]
-		if txC.OrderID != "order-C" || txC.Status != "REFUNDED" || txC.NetCents != -500 {
-			t.Errorf("expected order-C with status REFUNDED and net_cents=-500, got %+v", txC)
+		if txC.OrderID != "order-C" || txC.Status != "REFUNDED" || txC.CommissionCents != 0 || txC.NetCents != 0 {
+			t.Errorf("expected order-C with status REFUNDED, commission_cents=0, and net_cents=0, got %+v", txC)
 		}
 	})
 
@@ -244,4 +244,136 @@ func TestSellerEarnings_CalculationIsolationRangeAndRBAC(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestSellerEarnings_CommissionAfterRefunds(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+
+	cases := []struct {
+		name           string
+		commissionPct  int
+		merchCents     int64
+		shippingCents  int64
+		refundCents    int64
+		wantCommission int64
+		wantNet        int64
+		wantStatus     string
+	}{
+		{
+			name:           "no refund charges commission on full merchandise",
+			commissionPct:  10,
+			merchCents:     2500,
+			shippingCents:  700,
+			refundCents:    0,
+			wantCommission: 250,
+			wantNet:        2950,
+			wantStatus:     "COMPLETED",
+		},
+		{
+			name:           "partial refund reduces effective merchandise before commission",
+			commissionPct:  10,
+			merchCents:     2500,
+			shippingCents:  700,
+			refundCents:    1000,
+			wantCommission: 150,
+			wantNet:        2050,
+			wantStatus:     "COMPLETED",
+		},
+		{
+			name:           "full refund including shipping gives 0 commission and 0 net",
+			commissionPct:  10,
+			merchCents:     2500,
+			shippingCents:  700,
+			refundCents:    3200,
+			wantCommission: 0,
+			wantNet:        0,
+			wantStatus:     "REFUNDED",
+		},
+		{
+			name:           "refund larger than merchandise caps refundedMerch at merchandiseCents",
+			commissionPct:  10,
+			merchCents:     2500,
+			shippingCents:  700,
+			refundCents:    2800,
+			wantCommission: 0,
+			wantNet:        400,
+			wantStatus:     "COMPLETED",
+		},
+		{
+			name:           "multiple partial refunds summed (e.g. 600 + 400 = 1000) yield same net",
+			commissionPct:  10,
+			merchCents:     2500,
+			shippingCents:  700,
+			refundCents:    600 + 400,
+			wantCommission: 150,
+			wantNet:        2050,
+			wantStatus:     "COMPLETED",
+		},
+		{
+			name:           "zero commission rate charges 0 commission",
+			commissionPct:  0,
+			merchCents:     2500,
+			shippingCents:  700,
+			refundCents:    1000,
+			wantCommission: 0,
+			wantNet:        2200,
+			wantStatus:     "COMPLETED",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			salesReader := &fakeSellerSalesReader{
+				orders: map[string][]SellerPaidOrderRow{
+					"seller-u1": {
+						{
+							OrderID:          "2",
+							OrderNumber:      "2",
+							ProductTitle:     "Handwoven Basket",
+							PaidAt:           now.Add(-24 * time.Hour),
+							MerchandiseCents: tc.merchCents,
+							ShippingCents:    tc.shippingCents,
+							CompletedRefunds: tc.refundCents,
+							Currency:         "USD",
+							PaymentAttemptID: "att-2",
+						},
+					},
+				},
+			}
+
+			svc := NewService(&fakePaymentRepo{}, &fakeOrderReader{}, validSandboxProvider())
+			svc.SetSellerSalesReader(salesReader)
+			svc.SetEarningsConfig(tc.commissionPct, 7)
+			svc.nowFn = func() time.Time { return now }
+
+			payload, _, err := svc.GetSellerEarnings(context.Background(), Actor{ID: "seller-u1", Role: "SELLER"}, 30, 1, 20)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if len(payload.Transactions) != 1 {
+				t.Fatalf("got %d transactions, want 1", len(payload.Transactions))
+			}
+
+			tx := payload.Transactions[0]
+			if tx.CommissionCents != tc.wantCommission {
+				t.Errorf("got commission_cents %d, want %d", tx.CommissionCents, tc.wantCommission)
+			}
+			if tx.RefundCents != tc.refundCents {
+				t.Errorf("got refund_cents %d, want %d", tx.RefundCents, tc.refundCents)
+			}
+			if tx.NetCents != tc.wantNet {
+				t.Errorf("got net_cents %d, want %d", tx.NetCents, tc.wantNet)
+			}
+			if tx.Status != tc.wantStatus {
+				t.Errorf("got status %q, want %q", tx.Status, tc.wantStatus)
+			}
+			if payload.Summary.PendingCents != tc.wantNet {
+				t.Errorf("got summary pending_cents %d, want %d", payload.Summary.PendingCents, tc.wantNet)
+			}
+		})
+	}
 }

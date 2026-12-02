@@ -87,6 +87,31 @@ describe('ReceiptComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="receipt-refunded-row"]')).toBeNull();
   });
 
+  it('drives the status badge from ReceiptView.status for PAID, PARTIALLY_REFUNDED, and REFUNDED', () => {
+    mockPaymentsApi.getReceipt.and.returnValue(of({ ...baseReceipt, status: 'PAID' }));
+    fixture.detectChanges();
+    let chip = fixture.nativeElement.querySelector('[data-testid="payment-status-chip"]') as HTMLElement;
+    expect(chip.textContent?.trim()).toBe('Paid');
+
+    mockPaymentsApi.getReceipt.and.returnValue(
+      of({ ...baseReceipt, status: 'PARTIALLY_REFUNDED', refunded_cents: 5000, net_paid_cents: 195000 }),
+    );
+    fixture.componentInstance.loadReceipt();
+    fixture.detectChanges();
+    chip = fixture.nativeElement.querySelector('[data-testid="payment-status-chip"]') as HTMLElement;
+    expect(chip.textContent?.trim()).toBe('Partially refunded');
+    expect(chip.className).toContain('bg-amber-100');
+
+    mockPaymentsApi.getReceipt.and.returnValue(
+      of({ ...baseReceipt, status: 'REFUNDED', refunded_cents: 200000, net_paid_cents: 0 }),
+    );
+    fixture.componentInstance.loadReceipt();
+    fixture.detectChanges();
+    chip = fixture.nativeElement.querySelector('[data-testid="payment-status-chip"]') as HTMLElement;
+    expect(chip.textContent?.trim()).toBe('Refunded');
+    expect(chip.className).toContain('bg-slate-200');
+  });
+
   it('shows the items table when items.length > 0 and shows the negative Refunded row when refunded_cents > 0', () => {
     mockPaymentsApi.getReceipt.and.returnValue(
       of({
