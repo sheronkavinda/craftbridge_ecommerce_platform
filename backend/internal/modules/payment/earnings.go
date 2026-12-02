@@ -180,7 +180,15 @@ func (s *Service) GetSellerEarnings(
 			summaryCurrency = cur
 		}
 
-		commCents := ComputeCommissionCents(row.MerchandiseCents, commissionPct)
+		refundedMerchCents := row.CompletedRefunds
+		if refundedMerchCents < 0 {
+			refundedMerchCents = 0
+		}
+		if refundedMerchCents > row.MerchandiseCents {
+			refundedMerchCents = row.MerchandiseCents
+		}
+		effectiveMerchCents := row.MerchandiseCents - refundedMerchCents
+		commCents := ComputeCommissionCents(effectiveMerchCents, commissionPct)
 		netCents := row.MerchandiseCents + row.ShippingCents - commCents - row.CompletedRefunds
 
 		// Pending = net of orders whose payment completed less than PAYOUT_HOLD_DAYS ago.

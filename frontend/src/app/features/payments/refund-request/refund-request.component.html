@@ -310,10 +310,33 @@
               class="mt-4 flex items-start gap-3 rounded-xl border p-3.5"
               [class]="statusBannerClasses(active.status)"
             >
-              <svg class="w-5 h-5 text-terracotta shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
-              </svg>
+              @if (active.status === 'COMPLETED') {
+                <svg
+                  data-testid="status-banner-check-icon"
+                  class="w-5 h-5 text-emerald-700 shrink-0 mt-0.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m8.5 12.5 2.5 2.5 4.5-5" />
+                </svg>
+              } @else {
+                <svg
+                  data-testid="status-banner-clock-icon"
+                  class="w-5 h-5 text-terracotta shrink-0 mt-0.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+                </svg>
+              }
               <div class="text-xs">
                 <div class="font-semibold">{{ statusBannerTitle(active.status) }}</div>
                 <div class="mt-0.5 opacity-90">{{ statusBannerSubtitle(active.status) }}</div>

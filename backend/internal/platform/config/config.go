@@ -35,6 +35,7 @@ type Config struct {
 	PaymentAttemptTTLHours          int
 	PaymentReconcileIntervalSeconds int
 	RefundWindowDays                int
+	RefundGatewayMode               string
 	PlatformCommissionPercent       int
 	PayoutHoldDays                  int
 }
@@ -87,6 +88,7 @@ func Load() *Config {
 		PaymentAttemptTTLHours:          attemptTTLHours,
 		PaymentReconcileIntervalSeconds: reconcileIntervalSeconds,
 		RefundWindowDays:                refundWindowDays,
+		RefundGatewayMode:               getEnv("REFUND_GATEWAY_MODE", ""),
 		PlatformCommissionPercent:       commissionPercent,
 		PayoutHoldDays:                  payoutHoldDays,
 	}

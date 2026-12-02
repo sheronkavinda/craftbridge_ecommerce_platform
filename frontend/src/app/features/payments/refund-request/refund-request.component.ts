@@ -191,6 +191,8 @@ export class RefundRequestComponent implements OnInit {
     }
 
     const status = ref?.status ?? 'PENDING';
+    const submittedDone = byKey.get('submitted')?.done ?? true;
+    const underReviewDone = byKey.get('under_review')?.done ?? true;
     const approvedDone =
       byKey.get('approved')?.done ??
       (status === 'APPROVED' || status === 'PROCESSED' || status === 'COMPLETED');
@@ -202,26 +204,32 @@ export class RefundRequestComponent implements OnInit {
         title: 'Request submitted',
         description: 'Your refund request has been received.',
         at: byKey.get('submitted')?.at ?? ref?.requested_at,
-        done: byKey.get('submitted')?.done ?? true,
+        done: submittedDone,
       },
       {
         key: 'under_review',
         title: 'Under review',
-        description: "We're reviewing your request and will get back to you soon.",
+        description: underReviewDone
+          ? 'Your request was reviewed.'
+          : "We're reviewing your request and will get back to you soon.",
         at: byKey.get('under_review')?.at ?? ref?.decided_at ?? ref?.requested_at,
-        done: byKey.get('under_review')?.done ?? true,
+        done: underReviewDone,
       },
       {
         key: 'approved',
         title: 'Refund approved',
-        description: "We'll let you know once your refund is approved.",
+        description: approvedDone
+          ? 'Your refund was approved.'
+          : "We'll let you know once your refund is approved.",
         at: byKey.get('approved')?.at ?? (approvedDone ? ref?.decided_at : undefined),
         done: approvedDone,
       },
       {
         key: 'refund_issued',
         title: 'Refund issued',
-        description: "You'll be notified once your refund has been processed.",
+        description: issuedDone
+          ? 'Your refund has been processed.'
+          : "You'll be notified once your refund has been processed.",
         at: byKey.get('refund_issued')?.at ?? (issuedDone ? ref?.completed_at : undefined),
         done: issuedDone,
       },

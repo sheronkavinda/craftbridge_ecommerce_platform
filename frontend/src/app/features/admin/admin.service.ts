@@ -111,6 +111,30 @@ export class AdminService {
       .pipe(map((res) => res.data ?? []));
   }
 
+  approveRefund(refundId: string): Observable<RefundRecord> {
+    return this.http
+      .post<ApiResponse<RefundRecord>>(
+        `${this.baseUrl}/admin/refunds/${encodeURIComponent(refundId)}/approve`,
+        {},
+      )
+      .pipe(
+        map((res) => {
+          const item = res.data;
+          const amountCents =
+            typeof item.amount_cents === 'number'
+              ? item.amount_cents
+              : Math.round((Number(item.amount) || 0) * 100);
+          return {
+            ...item,
+            amount: Number(item.amount) || amountCents / 100,
+            amount_cents: amountCents,
+            currency: (item.currency || 'USD').trim().toUpperCase() || 'USD',
+            reviewed_at: item.reviewed_at ?? item.decided_at,
+          };
+        }),
+      );
+  }
+
   updateRefundStatus(refundId: string, payload: UpdateRefundStatusPayload): Observable<RefundRecord> {
     return this.http
       .patch<ApiResponse<RefundRecord>>(`${this.baseUrl}/admin/refunds/${encodeURIComponent(refundId)}/status`, payload)

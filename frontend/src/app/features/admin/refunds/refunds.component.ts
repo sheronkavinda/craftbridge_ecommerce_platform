@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { formatMoneyCents } from '../../payments/shared/money.pipe';
 import { RefundRecord } from '../admin.models';
 import { AdminService } from '../admin.service';
 
@@ -162,24 +163,34 @@ export class RefundsComponent implements OnInit {
     return refund.status.trim().toUpperCase() === 'PENDING';
   }
 
-  isApprovedGroup(status: string): boolean {
-    const st = status.trim().toUpperCase();
-    return st === 'APPROVED' || st === 'PROCESSED' || st === 'COMPLETED';
+  isApprovedAwaitingRetry(refund: RefundRecord): boolean {
+    return refund.status.trim().toUpperCase() === 'APPROVED';
   }
 
-  formatLkr(amount: number): string {
-    const numeric = Number(amount) || 0;
-    return (
-      'LKR ' +
-      numeric.toLocaleString('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })
-    );
+  canApproveOrRetry(refund: RefundRecord): boolean {
+    const st = refund.status.trim().toUpperCase();
+    return st === 'PENDING' || st === 'APPROVED';
+  }
+
+  isCompletedGroup(status: string): boolean {
+    const st = status.trim().toUpperCase();
+    return st === 'PROCESSED' || st === 'COMPLETED';
+  }
+
+  formatAmount(amount: number, currency = 'USD', amountCents?: number): string {
+    const cents =
+      typeof amountCents === 'number' && Number.isFinite(amountCents)
+        ? Math.round(amountCents)
+        : Math.round((Number(amount) || 0) * 100);
+    return formatMoneyCents(cents, currency || 'USD');
+  }
+
+  formatRefundAmount(refund: RefundRecord): string {
+    return this.formatAmount(refund.amount, refund.currency || 'USD', refund.amount_cents);
   }
 
   openApproveDialog(refund: RefundRecord, trigger?: EventTarget | null): void {
-    if (!this.isPending(refund)) {
+    if (!this.canApproveOrRetry(refund)) {
       return;
     }
     this.captureTriggerFocus(trigger);
@@ -206,7 +217,7 @@ export class RefundsComponent implements OnInit {
     this.successMessage.set('');
 
     this.adminService
-      .updateRefundStatus(target.id, { status: 'APPROVED' })
+      .approveRefund(target.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated) => {
@@ -215,12 +226,14 @@ export class RefundsComponent implements OnInit {
           this.pendingApproveTarget.set(null);
           this.restoreTriggerFocus();
           this.successMessage.set(
-            `Refund ${updated.id} (${this.formatLkr(updated.amount)}) has been approved.`,
+            `Refund ${updated.id} (${this.formatRefundAmount(updated)}) is now ${updated.status}.`,
           );
         },
         error: (err: unknown) => {
           this.isSubmitting.set(false);
           this.dialogError.set(this.extractErrorMessage(err, 'Failed to approve refund.'));
+          // Reload list because the refund may have transitioned to APPROVED before the provider call failed.
+          this.loadRefunds();
         },
       });
   }

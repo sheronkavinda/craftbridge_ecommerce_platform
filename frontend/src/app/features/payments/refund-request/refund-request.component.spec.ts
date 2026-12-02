@@ -142,6 +142,55 @@ describe('RefundRequestComponent', () => {
     ).toContain('Photo uploads will be available soon.');
   });
 
+  it('uses past-tense timeline copy for done steps, future tense for pending steps, and check icon for COMPLETED', () => {
+    fixture.detectChanges();
+
+    // existingRefund is PENDING: under_review is done, approved and refund_issued are not done
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="status-banner-clock-icon"]'),
+    ).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="status-banner-check-icon"]'),
+    ).toBeNull();
+
+    let timelineText = (
+      fixture.nativeElement.querySelector('[data-testid="refund-timeline"]') as HTMLElement
+    ).textContent;
+    expect(timelineText).toContain('Your request was reviewed.');
+    expect(timelineText).toContain("We'll let you know once your refund is approved.");
+    expect(timelineText).toContain("You'll be notified once your refund has been processed.");
+
+    // Switch selectedRefund to a COMPLETED refund
+    fixture.componentInstance.selectedRefund.set({
+      ...existingRefund,
+      id: 'ref-completed',
+      status: 'COMPLETED',
+      decided_at: nowIso,
+      completed_at: nowIso,
+      timeline: [
+        { step: 'submitted', at: nowIso, done: true },
+        { step: 'under_review', at: nowIso, done: true },
+        { step: 'approved', at: nowIso, done: true },
+        { step: 'refund_issued', at: nowIso, done: true },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="status-banner-check-icon"]'),
+    ).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="status-banner-clock-icon"]'),
+    ).toBeNull();
+
+    timelineText = (
+      fixture.nativeElement.querySelector('[data-testid="refund-timeline"]') as HTMLElement
+    ).textContent;
+    expect(timelineText).toContain('Your request was reviewed.');
+    expect(timelineText).toContain('Your refund was approved.');
+    expect(timelineText).toContain('Your refund has been processed.');
+  });
+
   it('preselects the order specified by ?order= query parameter and updates the live character counter', () => {
     queryOrderParam = 'order-006';
     fixture.detectChanges();

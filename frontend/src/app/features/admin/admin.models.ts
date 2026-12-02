@@ -45,14 +45,17 @@ export interface RefundRecord {
   id: string;
   order_id: string;
   amount: number;
+  amount_cents?: number;
+  currency?: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'PROCESSED' | 'COMPLETED' | string;
   reason: string;
   created_at: string;
   reviewed_at?: string;
+  decided_at?: string;
 }
 
 export interface UpdateRefundStatusPayload {
-  status: 'APPROVED' | 'REJECTED' | 'PROCESSED';
+  status: 'REJECTED';
   reason?: string;
 }
 
