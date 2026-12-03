@@ -1,56 +1,257 @@
+
 <app-header />
+
 <main class="editor">
-  <a routerLink="/seller/dashboard">Back to seller dashboard</a>
-  <h1>{{ id ? 'Product editor' : 'Create a product' }}</h1>
-  @if (error()) {
-    <p role="alert">{{ error() }}</p>
-  }
-  @if (message()) {
-    <p role="status">{{ message() }}</p>
-  }
+
+  <a routerLink="/seller/dashboard">
+    Back to seller dashboard
+  </a>
+
+  <h1>
+    {{ id ? 'Product editor' : 'Create a product' }}
+  </h1>
+
+  <!-- Toast notifications -->
+  <div class="editor-toast-container">
+
+    <!-- Success notification -->
+    <div
+      class="toast-announcement"
+      role="status"
+      aria-live="polite"
+    >
+
+      @if (message()) {
+
+        <div class="editor-toast toast-success">
+
+          <div class="toast-icon" aria-hidden="true">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 12l4 4L19 6" />
+            </svg>
+          </div>
+
+          <div class="toast-content">
+
+            <strong>Success</strong>
+
+            <span>{{ message() }}</span>
+
+          </div>
+
+          <button
+            type="button"
+            class="toast-close"
+            aria-label="Close success notification"
+            (click)="dismissMessage()"
+          >
+            &times;
+          </button>
+
+        </div>
+
+      }
+
+    </div>
+
+    <!-- Error notification -->
+    <div
+      class="toast-announcement"
+      role="alert"
+      aria-live="assertive"
+    >
+
+      @if (error()) {
+
+        <div class="editor-toast toast-error">
+
+          <div class="toast-icon" aria-hidden="true">
+
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+            >
+              <path d="M12 7v6" />
+              <circle cx="12" cy="17" r="0.8" />
+            </svg>
+
+          </div>
+
+          <div class="toast-content">
+
+            <strong>Error</strong>
+
+            <span>{{ error() }}</span>
+
+          </div>
+
+          <button
+            type="button"
+            class="toast-close"
+            aria-label="Close error notification"
+            (click)="dismissError()"
+          >
+            &times;
+          </button>
+
+        </div>
+
+      }
+
+    </div>
+
+  </div>
+
   @if (busy()) {
-    <p role="status">Working…</p>
+
+    <p role="status">
+
+      {{
+        operation() === 'save'
+          ? 'Saving product...'
+          : operation() === 'upload'
+            ? 'Uploading image...'
+            : 'Working...'
+      }}
+
+    </p>
+
   }
+
   @if (ready()) {
+
+    <!-- Product details -->
     <section class="details">
+
       <h2>Product details</h2>
-      <form #form="ngForm" (ngSubmit)="save()">
-        <fieldset [disabled]="busy() || item()?.status === 'archived'">
-          <label
-            >Title<input name="title" required minlength="3" maxlength="200" [(ngModel)]="title"
-          /></label>
-          <label
-            >Description<textarea
+
+      <form
+        #form="ngForm"
+        (ngSubmit)="save()"
+      >
+
+        <fieldset
+          [disabled]="busy() || item()?.status === 'archived'"
+        >
+
+          <label>
+
+            Title
+
+            <input
+              name="title"
+              required
+              minlength="3"
+              maxlength="200"
+              [(ngModel)]="title"
+            />
+
+          </label>
+
+          <label>
+
+            Description
+
+            <textarea
               name="description"
               required
               maxlength="5000"
               [(ngModel)]="description"
             ></textarea>
+
           </label>
-          <label
-            >Category<select required name="category" [(ngModel)]="category">
-              <option [ngValue]="null">Choose category</option>
-              @for (c of categories(); track c.id) {
-                <option [ngValue]="c.id">{{ c.name }}</option>
-              }
-            </select></label
-          >
-          <label
-            >Price (USD)<input required name="price" inputmode="decimal" [(ngModel)]="price"
-          /></label>
-          @if (id) {
-            <label
-              >Visibility<select name="status" [(ngModel)]="status">
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-                @if (item()?.status === 'archived') {
-                  <option value="archived">Archived</option>
-                }
-              </select></label
+
+          <label>
+
+            Category
+
+            <select
+              required
+              name="category"
+              [(ngModel)]="category"
             >
+
+              <option [ngValue]="null">
+                Choose category
+              </option>
+
+              @for (c of categories(); track c.id) {
+
+                <option [ngValue]="c.id">
+                  {{ c.name }}
+                </option>
+
+              }
+
+            </select>
+
+          </label>
+
+          <label>
+
+            Price (USD)
+
+            <input
+              required
+              name="price"
+              inputmode="decimal"
+              [(ngModel)]="price"
+            />
+
+          </label>
+
+          @if (id) {
+
+            <label>
+
+              Visibility
+
+              <select
+                name="status"
+                [(ngModel)]="status"
+              >
+
+                <option value="draft">
+                  Draft
+                </option>
+
+                <option value="published">
+                  Published
+                </option>
+
+                @if (item()?.status === 'archived') {
+
+                  <option value="archived">
+                    Archived
+                  </option>
+
+                }
+
+              </select>
+
+            </label>
+
           } @else {
-            <label
-              >Opening stock<input
+
+            <label>
+
+              Opening stock
+
+              <input
                 name="stock"
                 type="number"
                 step="1"
@@ -58,43 +259,192 @@
                 max="2147483647"
                 required
                 [(ngModel)]="stock"
-            /></label>
+              />
+
+            </label>
+
           }
-          <button [disabled]="form.invalid">{{ id ? 'Save product' : 'Create draft' }}</button>
-        </fieldset>
-      </form>
-    </section>
-    @if (item(); as p) {
-      <section class="media-panel">
-        <h2>Product images</h2>
-        @for (i of images(); track i.id) {
-          <figure>
-            <img [src]="api.media(i.image_url)" [alt]="i.alt_text || p.title" />
-            @if (p.status !== 'archived') {
-              <button [disabled]="busy()" (click)="remove(i)">Remove image</button>
+
+          <!-- Save product button -->
+          <button
+            type="submit"
+            class="editor-action-button"
+            [disabled]="form.invalid || busy()"
+          >
+
+            @if (operation() === 'save') {
+
+              <span
+                class="editor-spinner"
+                aria-hidden="true"
+              ></span>
+
+              Saving...
+
+            } @else {
+
+              {{ id ? 'Save product' : 'Create draft' }}
+
             }
+
+          </button>
+
+        </fieldset>
+
+      </form>
+
+    </section>
+
+    @if (item(); as p) {
+
+      <!-- Product images -->
+      <section class="media-panel">
+
+        <h2>Product images</h2>
+
+        @for (i of images(); track i.id) {
+
+          <figure>
+
+            <img
+              [src]="api.media(i.image_url)"
+              [alt]="i.alt_text || p.title"
+            />
+
+            @if (p.status !== 'archived') {
+
+              <button
+                type="button"
+                [disabled]="busy()"
+                (click)="remove(i)"
+              >
+                Remove image
+              </button>
+
+            }
+
           </figure>
+
         } @empty {
+
           <p>No product images yet.</p>
+
         }
+
         @if (p.status !== 'archived') {
-          <fieldset [disabled]="busy() || images().length >= 8">
-            <label>Image description<input maxlength="250" [(ngModel)]="alt" /></label
-            ><label
-              >Image file<input #file type="file" accept="image/jpeg,image/png,image/webp" /></label
-            ><button (click)="upload(file)">Upload image</button>
+
+          <fieldset
+            [disabled]="busy() || images().length >= 8"
+          >
+
+            <label>
+
+              Image description
+
+              <input
+                maxlength="250"
+                [(ngModel)]="alt"
+              />
+
+            </label>
+
+            <!-- Hidden file input -->
+            <input
+              #file
+              type="file"
+              class="hidden-file-input"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              (change)="upload(file)"
+            />
+
+            <!-- Upload button opens the file picker -->
+            <button
+              type="button"
+              class="editor-action-button upload-image-button"
+              (click)="openFilePicker(file)"
+              [disabled]="busy() || images().length >= 8"
+              aria-describedby="image-upload-help"
+            >
+
+              @if (operation() === 'upload') {
+
+                <span
+                  class="editor-spinner"
+                  aria-hidden="true"
+                ></span>
+
+                Uploading...
+
+              } @else {
+
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 16V4" />
+                  <path d="m7 9 5-5 5 5" />
+                  <path d="M4 16v4h16v-4" />
+                </svg>
+
+                Upload image
+
+              }
+
+            </button>
+
           </fieldset>
-          <small>Up to 8 JPEG, PNG or WebP images, 5 MB each.</small>
+
+          <small id="image-upload-help">
+
+            Up to 8 JPEG, PNG or WebP images, 5 MB each.
+
+          </small>
+
+          @if (images().length >= 8) {
+
+            <p class="image-limit-message">
+              Maximum of 8 product images reached.
+              Remove an image to upload another one.
+            </p>
+
+          }
+
         }
+
       </section>
+
+      <!-- Inventory management -->
       <section>
+
         <h2>Inventory</h2>
-        <p>{{ p.available_qty }} available · {{ p.reserved_qty }} reserved</p>
+
+        <p>
+          {{ p.available_qty }} available ·
+          {{ p.reserved_qty }} reserved
+        </p>
+
         @if (p.status !== 'archived') {
-          <form #adjustment="ngForm" (ngSubmit)="adjust()">
+
+          <form
+            #adjustment="ngForm"
+            (ngSubmit)="adjust()"
+          >
+
             <fieldset [disabled]="busy()">
-              <label
-                >Quantity change<input
+
+              <label>
+
+                Quantity change
+
+                <input
                   type="number"
                   step="1"
                   name="delta"
@@ -102,38 +452,98 @@
                   max="100000"
                   required
                   [(ngModel)]="delta"
-              /></label>
-              <label
-                >Reason<input
+                />
+
+              </label>
+
+              <label>
+
+                Reason
+
+                <input
                   required
                   name="reason"
                   minlength="3"
                   maxlength="200"
                   [(ngModel)]="reason"
-              /></label>
-              <button [disabled]="adjustment.invalid || !delta">Record stock adjustment</button>
+                />
+
+              </label>
+
+              <button
+                type="submit"
+                [disabled]="adjustment.invalid || !delta"
+              >
+                Record stock adjustment
+              </button>
+
             </fieldset>
+
           </form>
+
         }
+
+        <!-- Inventory movement history -->
         <h3>Recent movements</h3>
+
         @for (m of history(); track m.id) {
+
           <article>
-            <strong>{{ m.reason }}</strong
-            ><span>Available {{ m.available_delta }} · Reserved {{ m.reserved_delta }}</span
-            ><small
-              >{{ m.created_at | date: 'medium' }} ·
-              {{ m.actor_user_id ? 'User ' + m.actor_user_id : 'System' }}</small
-            >
+
+            <strong>{{ m.reason }}</strong>
+
+            <span>
+              Available {{ m.available_delta }} ·
+              Reserved {{ m.reserved_delta }}
+            </span>
+
+            <small>
+
+              {{ m.created_at | date: 'medium' }} ·
+
+              {{
+                m.actor_user_id
+                  ? 'User ' + m.actor_user_id
+                  : 'System'
+              }}
+
+            </small>
+
           </article>
+
         } @empty {
+
           <p>No stock movements yet.</p>
+
         }
+
       </section>
+
+      <!-- Archive product -->
       @if (p.status !== 'archived') {
-        <button class="secondary" [disabled]="busy()" (click)="archive()">Archive product</button>
+
+        <button
+          type="button"
+          class="secondary"
+          [disabled]="busy()"
+          (click)="archive()"
+        >
+          Archive product
+        </button>
+
       }
+
     }
+
   } @else if (!busy()) {
-    <button (click)="load()">Retry</button>
+
+    <button
+      type="button"
+      (click)="load()"
+    >
+      Retry
+    </button>
+
   }
+
 </main>

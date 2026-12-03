@@ -1,0 +1,342 @@
+
+/* =========================================
+   Product Editor - File Upload
+   ========================================= */
+
+.hidden-file-input {
+  display: none !important;
+}
+
+
+/* =========================================
+   Product Editor - Action Buttons
+   ========================================= */
+
+.editor .editor-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+
+  min-height: 44px;
+
+  transition:
+    background-color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.editor .editor-action-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.upload-image-button svg {
+  flex-shrink: 0;
+}
+
+
+/* =========================================
+   Loading Spinner
+   ========================================= */
+
+.editor-spinner {
+  display: inline-block;
+
+  width: 16px;
+  height: 16px;
+
+  flex-shrink: 0;
+
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+
+  animation: editor-spin 0.7s linear infinite;
+}
+
+@keyframes editor-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* =========================================
+   Toast Notification Container
+   ========================================= */
+
+.editor-toast-container {
+  position: fixed;
+
+  top: 24px;
+  right: 24px;
+
+  z-index: 9999;
+
+  width: min(390px, calc(100vw - 48px));
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  pointer-events: none;
+}
+
+.editor-toast-container .toast-announcement {
+  margin: 0;
+  padding: 0;
+
+  background: transparent;
+  border: none;
+}
+
+.toast-announcement:empty {
+  display: none;
+}
+
+
+/* =========================================
+   Common Toast Styles
+   ========================================= */
+
+.editor-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding: 16px;
+
+  border: 1px solid;
+  border-radius: 12px;
+
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.08),
+    0 2px 6px rgba(0, 0, 0, 0.04);
+
+  pointer-events: auto;
+
+  animation: editor-toast-in 0.3s ease-out;
+}
+
+
+/* =========================================
+   Success Notification
+   ========================================= */
+
+.toast-success {
+  background-color: #f0fdf4;
+  border-color: #bbdfc5;
+  color: #166534;
+}
+
+.toast-success .toast-icon {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+
+/* =========================================
+   Error Notification
+   ========================================= */
+
+.toast-error {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.toast-error .toast-icon {
+  background-color: #fee2e2;
+  color: #dc2626;
+}
+
+
+/* =========================================
+   Notification Icon
+   ========================================= */
+
+.toast-icon {
+  width: 38px;
+  height: 38px;
+
+  flex: 0 0 38px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 50%;
+}
+
+
+/* =========================================
+   Notification Text
+   ========================================= */
+
+.toast-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-content strong {
+  color: inherit;
+
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.toast-content span {
+  color: inherit;
+
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+}
+
+
+/* =========================================
+   Close Notification Button
+   ========================================= */
+
+.editor .editor-toast .toast-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+
+  flex: 0 0 30px;
+
+  margin: 0;
+  padding: 0;
+
+  background: transparent;
+  color: inherit;
+
+  border: none;
+  border-radius: 6px;
+
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1;
+
+  cursor: pointer;
+}
+
+.editor .editor-toast .toast-close:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: inherit;
+}
+
+.editor .editor-toast .toast-close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+
+/* =========================================
+   Image Upload Limit Message
+   ========================================= */
+
+.image-limit-message {
+  margin-top: 12px;
+  padding: 10px 12px;
+
+  border: 1px solid #e8d5b5;
+  border-radius: 8px;
+
+  background-color: #fffbeb;
+  color: #92400e;
+
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+
+/* =========================================
+   Toast Animation
+   ========================================= */
+
+@keyframes editor-toast-in {
+
+  from {
+    opacity: 0;
+    transform: translateX(25px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+}
+
+
+/* =========================================
+   Mobile Responsive Layout
+   ========================================= */
+
+@media (max-width: 600px) {
+
+  .editor-toast-container {
+    top: 12px;
+    right: 12px;
+
+    width: calc(100vw - 24px);
+  }
+
+  .editor-toast {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .toast-icon {
+    width: 32px;
+    height: 32px;
+
+    flex-basis: 32px;
+  }
+
+  .toast-content strong {
+    font-size: 13px;
+  }
+
+  .toast-content span {
+    font-size: 12px;
+  }
+
+}
+
+
+/* =========================================
+   Reduced Motion Accessibility
+   ========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .editor-toast {
+    animation: none;
+  }
+
+  .editor-action-button {
+    transition: none;
+  }
+
+  .editor-spinner {
+    animation: none;
+  }
+
+}
