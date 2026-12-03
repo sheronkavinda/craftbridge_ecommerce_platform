@@ -1,0 +1,37 @@
+<app-header />
+<main class="artisans-page">
+  <div class="page-wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a routerLink="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Artisans</span></nav>
+    <section class="intro" aria-labelledby="intro-heading">
+      <div><p class="eyebrow">Meet the makers</p><h1 id="intro-heading">The hands behind <em>every creation.</em></h1><p class="lead">Discover independent makers, explore their collections and connect with the stories behind handmade craftsmanship.</p></div>
+      <a routerLink="/seller/application" class="outline-link">Become a maker <span aria-hidden="true">→</span></a>
+    </section>
+    <section class="directory" aria-labelledby="directory-heading">
+      <div class="directory-top"><div><p class="eyebrow">Explore our community</p><h2 id="directory-heading">Discover our artisans</h2></div><label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input type="search" placeholder="Search artisan shops..." aria-label="Search artisan shops" [value]="search()" (input)="search.set($any($event.target).value)" /></label></div>
+      @if (loading()) {
+        <div class="shop-grid" role="status" aria-label="Loading artisans">@for (n of skeletons; track n) {<div class="skeleton"></div>}</div>
+      } @else if (error()) {
+        <div class="state" role="alert"><h2>Unable to load artisans</h2><p>{{error()}}</p><button class="primary-link" type="button" (click)="loadShops()">Try again</button></div>
+      } @else {
+        <p class="result-count" aria-live="polite">{{filtered().length}} {{filtered().length === 1 ? 'shop' : 'shops'}} to discover</p>
+        @if (filtered().length) {
+          <div class="shop-grid">
+            @for (shop of filtered(); track shop.id) {
+              <a class="shop-card" [routerLink]="['/artisans', shop.slug]">
+                <div class="shop-photo">
+                  @if (shop.image; as image) {<img [src]="image" [alt]="shop.name + ' storefront or collection'" loading="lazy" (error)="onImageError(shop)" />}
+                  @else {<div class="fallback"><img src="/images/craftbridge-logo.svg" alt=""/><span>Artisan storefront</span></div>}
+                  <span class="count">{{shop.product_count}} {{shop.product_count === 1 ? 'piece' : 'pieces'}}</span>
+                </div>
+                <div class="shop-info"><p class="location">{{shop.country_code === 'LK' ? 'Sri Lanka' : shop.country_code}}</p><h3>{{shop.name}}</h3><p class="description">{{shop.description || 'Explore this artisan’s storefront.'}}</p><span class="visit">Explore storefront <span aria-hidden="true">→</span></span></div>
+              </a>
+            }
+          </div>
+        } @else {
+          <div class="state"><h2>{{search().trim() ? 'No matching artisans' : 'No artisan shops available'}}</h2><p>{{search().trim() ? 'Try a different search.' : 'Explore our handmade collection in the meantime.'}}</p>@if (search().trim()) {<button type="button" class="outline-link" (click)="search.set('')">Clear search</button>} @else {<a routerLink="/shop" class="primary-link">Browse products</a>}</div>
+        }
+      }
+    </section>
+    <section class="end-band"><div><p class="eyebrow">For independent makers</p><h2>Make something wonderful.</h2><p>Share your handmade creations with the CraftBridge community.</p></div><a routerLink="/seller/application" class="primary-link">Sell with us <span aria-hidden="true">→</span></a></section>
+  </div>
+</main>

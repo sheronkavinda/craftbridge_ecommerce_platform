@@ -1,0 +1,14 @@
+/* Editorial styling is opt-in; existing Shop and artisan cards retain their layout. */
+:host(.editorial-card){display:block;min-width:0}
+:host(.editorial-card) .card-shell{background:transparent;border:0;border-radius:0;box-shadow:none}
+:host(.editorial-card) .card-media{border-radius:1rem;aspect-ratio:4/5}
+:host(.editorial-card) .card-heart{width:2.25rem;height:2.25rem;box-shadow:0 2px 8px #14213a14}
+:host(.editorial-card) .card-info{padding:.85rem 0 .45rem;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem .5rem;align-items:start}
+:host(.editorial-card) .card-maker{grid-column:1;font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;margin:0;color:#526071}
+:host(.editorial-card) .card-info>a{grid-column:1/-1;grid-row:2}
+:host(.editorial-card) .card-title{min-height:0;font-size:.95rem;font-weight:600;line-height:1.4}
+:host(.editorial-card) .card-price{grid-column:2;grid-row:1;margin:0;white-space:nowrap}
+:host(.editorial-card) .card-price p{font-size:.85rem;font-weight:650;line-height:1.4}
+:host(.editorial-card) .card-rating{grid-column:1/-1;margin:0}
+:host(.editorial-card) .card-rating-unavailable{display:none}
+:host(.editorial-card) .card-shell :is(a,button):focus-visible{outline:2px solid #b6502c;outline-offset:-3px}

@@ -1,4 +1,3 @@
-
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
 import { authGuard } from './core/guards/auth.guard';
@@ -44,6 +43,20 @@ export const routes: Routes = [
       import('./features/storefront/home/home').then((m) => m.Home),
   },
 
+  // Public About Page
+  {
+    path: 'about',
+    loadComponent: () =>
+      import('./features/storefront/about/about').then(m => m.About),
+  },
+
+  // Public Categories Page
+  {
+    path: 'categories',
+    loadComponent: () =>
+      import('./features/storefront/categories/categories').then(m => m.Categories),
+  },
+
   // Shop and Search Pageeeee
   
   {
@@ -61,6 +74,13 @@ export const routes: Routes = [
         .then((m) => m.ProductDetail),
   },
 
+
+{
+  // Artisan directory
+  path: 'artisans',
+  pathMatch: 'full',
+  loadComponent: () => import('./features/storefront/artisans/artisans').then(m => m.Artisans),
+},
 
 {
   // Artisan Storefront Page

@@ -1,0 +1,34 @@
+<app-header />
+<main class="categories-page">
+  <div class="page-wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a routerLink="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Categories</span></nav>
+    <section class="intro" aria-labelledby="page-heading">
+      <div><p class="eyebrow">Explore the collection</p><h1 id="page-heading">Find your <em>kind of craft.</em></h1><p class="lead">From everyday objects to meaningful gifts, discover handmade creations from Sri Lankan makers.</p></div>
+      <a class="outline-link" routerLink="/shop">Explore all products <span aria-hidden="true">→</span></a>
+    </section>
+    @if (loading()) {
+      <div class="category-grid" role="status" aria-label="Loading collections">
+        @for (n of skeletons; track n) { <div class="skeleton"></div> }
+      </div>
+    } @else if (error()) {
+      <div class="state" role="alert"><h2>Collections unavailable</h2><p>{{ error() }}</p><button type="button" class="primary-link" (click)="loadCategories()">Try again</button></div>
+    } @else if (!categories().length) {
+      <div class="state"><h2>No categories yet</h2><p>Check back as our collection grows.</p><a class="primary-link" routerLink="/shop">Visit the shop</a></div>
+    } @else {
+      <div class="section-meta"><span>{{ categories().length }} collections to discover</span><span>Made by independent artisans</span></div>
+      <div class="category-grid">
+        @for (category of categories(); track category.id) {
+          <a class="collection-card" routerLink="/shop" [queryParams]="{ category: category.slug }">
+            <div class="collection-photo">
+              @if (category.image; as image) { <img [src]="image" alt="" loading="lazy" (error)="onImageError(category.id)" /> }
+              @else { <div class="image-fallback"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1"/></svg><span>Image unavailable</span></div> }
+              <span class="count">{{ category.count }} {{ category.count === 1 ? 'piece' : 'pieces' }}</span>
+            </div>
+            <div class="collection-info"><div><h2>{{ category.name }}</h2><p>{{ category.description }}</p></div><span class="arrow" aria-hidden="true">↗</span></div>
+          </a>
+        }
+      </div>
+    }
+    <section class="end-band"><div><p class="eyebrow">Made with purpose</p><h2>Discover something meaningful.</h2><p>Browse the full marketplace and find a piece that feels like you.</p></div><a routerLink="/shop" class="primary-link">Shop handmade <span aria-hidden="true">→</span></a></section>
+  </div>
+</main>
