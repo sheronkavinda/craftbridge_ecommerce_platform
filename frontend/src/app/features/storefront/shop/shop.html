@@ -1,277 +1,68 @@
-<app-header></app-header>
+<app-header />
+<main class="shop-page mx-auto max-w-[1440px] px-4 pb-16 sm:px-8 lg:px-12">
+  <section class="shop-intro py-9 sm:py-14" aria-labelledby="shop-title">
+    <p class="eyebrow">Handcrafted in Sri Lanka</p>
+    <h1 id="shop-title">Discover handmade <em>treasures.</em></h1>
+    <p class="mt-3 max-w-2xl text-sm leading-7 text-[#526071] sm:text-base">Thoughtful pieces for everyday living, made by independent artisans.</p>
+    <div class="search-box mt-6 flex max-w-xl items-center gap-3 rounded-full border border-[#E8E1D8] bg-white px-5 py-3">
+      <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5" stroke-linecap="round"/></svg>
+      <input type="search" class="w-full min-w-0 bg-transparent text-sm outline-none" placeholder="Search handmade goods, artisans or categories…" aria-label="Search products" [ngModel]="searchQuery()" (ngModelChange)="onSearchChange($event)" />
+    </div>
+  </section>
 
-<main class="min-h-screen bg-[#faf8f5] text-[#18314c]">
-  <div class="mx-auto grid max-w-[1440px] grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] lg:grid-cols-[235px_minmax(0,1fr)]">
-
-    <!-- FILTER SIDEBAR -->
-    <aside class="border-b border-[#e8e2db] bg-[#f7f4ef] px-5 py-7 md:border-r md:border-b-0 lg:px-7">
-
-      <div class="mb-6 flex items-center justify-between gap-3">
-        <h2 class="text-lg font-bold">Filters</h2>
-        <button
-          type="button"
-          class="cursor-pointer text-xs text-[#b84f30] underline"
-          (click)="clearFilters()"
-        >
-          Clear all
-        </button>
-      </div>
-
-      <!-- CATEGORIES -->
-      <section class="border-t border-[#e5ded5] py-5">
-        <h3 class="mb-4 text-sm font-bold">Category</h3>
-
-        <label class="mb-3 flex cursor-pointer items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            class="size-4 accent-[#b94e2d]"
-            [checked]="selectedCategories().length === 0"
-            [disabled]="selectedCategories().length === 0"
-            (change)="selectedCategories.set([]); currentPage.set(1)"
-          />
-          All Categories
-        </label>
-
-        @for (category of categories(); track category.value) {
-          <label class="mb-3 flex cursor-pointer items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              class="size-4 accent-[#b94e2d]"
-              [checked]="selectedCategories().includes(category.value)"
-              (change)="toggleCategory(category.value)"
-            />
-            {{ category.name }}
-          </label>
-        }
-      </section>
-
-      <!-- PRICE RANGE -->
-      <section class="border-t border-[#e5ded5] py-5">
-        <h3 class="mb-4 text-sm font-bold">Price Range</h3>
-
-        <div class="mb-4">
-          <input
-            type="range"
-            min="0"
-            max="200"
-            step="5"
-            [ngModel]="maxPrice() ?? 200"
-            (ngModelChange)="onMaxPriceChange($event.toString())"
-            aria-label="Maximum price"
-            class="w-full cursor-pointer accent-[#b94e2d]"
-          />
-        </div>
-
-        <div class="flex items-end gap-2">
-          <label class="min-w-0 flex-1">
-            <span class="mb-2 block text-xs text-slate-500">Min</span>
-            <input
-              type="number"
-              min="0"
-              placeholder="0"
-              [ngModel]="minPrice()"
-              (ngModelChange)="onMinPriceChange($event == null ? '' : $event.toString())"
-              class="w-full rounded-md border border-[#dedbd6] bg-white p-2 text-xs"
-            />
-          </label>
-
-          <span class="pb-2 text-slate-500">–</span>
-
-          <label class="min-w-0 flex-1">
-            <span class="mb-2 block text-xs text-slate-500">Max</span>
-            <input
-              type="number"
-              min="0"
-              placeholder="200+"
-              [ngModel]="maxPrice()"
-              (ngModelChange)="onMaxPriceChange($event == null ? '' : $event.toString())"
-              class="w-full rounded-md border border-[#dedbd6] bg-white p-2 text-xs"
-            />
-          </label>
-        </div>
-      </section>
-
-      <!-- AVAILABILITY -->
-      <section class="border-t border-[#e5ded5] py-5">
-        <h3 class="mb-4 text-sm font-bold">Availability</h3>
-
-        <label class="mb-3 flex cursor-pointer items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            class="size-4 accent-[#b94e2d]"
-            [checked]="selectedAvailability() === 'in-stock'"
-            (change)="onAvailabilityChange(selectedAvailability() === 'in-stock' ? '' : 'in-stock')"
-          />
-          In stock
-        </label>
-      </section>
-    </aside>
-
-    <!-- SHOP CONTENT -->
-    <section class="min-w-0 px-4 py-7 sm:px-6 lg:px-7">
-
-      <!-- PAGE HEADING -->
-      <div class="mb-6">
-        <p class="mb-2 text-[10px] font-bold tracking-[0.2em] text-[#ae7e48]">
-          HANDMADE IN SRI LANKA
-        </p>
-
-        <h1 class="mb-3 font-serif text-3xl leading-tight text-[#14243c] sm:text-4xl lg:text-5xl">
-          Discover handmade treasures
-        </h1>
-
-        <p class="font-serif text-base leading-relaxed text-[#52657a]">
-          Authentic crafts from Sri Lanka. Meaningful pieces for a more human home.
-        </p>
-      </div>
-
-      <!-- SEARCH BAR -->
-      <div class="mb-6 flex max-w-xl items-center gap-3 rounded-lg border border-[#ddd9d3] bg-white px-4 py-3 focus-within:border-[#b94e2d]">
-        <svg class="size-5 shrink-0 text-slate-500" fill="none"
-             viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" stroke-width="1.8"></circle>
-          <path d="m16 16 5 5" stroke-width="1.8" stroke-linecap="round"></path>
-        </svg>
-
-        <input
-          type="search"
-          placeholder="Search handmade goods, artisans, or categories..."
-          aria-label="Search products"
-          class="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-slate-400"
-          [ngModel]="searchQuery()"
-          (ngModelChange)="onSearchChange($event)"
-        />
-      </div>
-
-      <!-- FILTER TAGS AND SORTING -->
-      <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div class="flex flex-wrap gap-2">
-          @for (filter of activeFilters(); track filter) {
-            <button
-              type="button"
-              class="rounded-full bg-[#e2eee8] px-3 py-2 text-xs text-[#294b49] transition hover:bg-[#d0e4da]"
-              (click)="removeFilter(filter)"
-            >
-              {{ filter }}
-              <span class="ml-1 font-bold">×</span>
-            </button>
+  <div class="shop-layout grid gap-8 lg:grid-cols-[230px_minmax(0,1fr)] xl:gap-12">
+    <div class="min-w-0">
+      <button type="button" class="filter-toggle flex w-full items-center justify-between rounded-full border border-[#E8E1D8] bg-white px-5 py-3 font-semibold lg:hidden" [attr.aria-expanded]="filtersOpen()" aria-controls="shop-filters" (click)="filtersOpen.set(!filtersOpen())">
+        <span class="flex items-center gap-2"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" stroke-linecap="round"/></svg> Filters</span>
+        <span>{{ filtersOpen() ? '−' : '+' }}</span>
+      </button>
+      <aside id="shop-filters" class="filter-panel mt-3 rounded-2xl border border-[#E8E1D8] bg-[#F4EFE6] p-5 lg:mt-0 lg:block" [class.hidden]="!filtersOpen()">
+        <div class="flex items-center justify-between gap-3 pb-4"><h2>Filters</h2><button type="button" class="text-link text-xs" (click)="clearFilters()">Clear all</button></div>
+        <section class="filter-section"><h3>Category</h3>
+          <button type="button" class="all-categories" [class.selected]="selectedCategories().length === 0" [attr.aria-pressed]="selectedCategories().length === 0" (click)="clearCategories()">All categories</button>
+          @for (category of categories(); track category.value) {
+            <label class="filter-option"><input type="checkbox" [checked]="selectedCategories().includes(category.value)" (change)="toggleCategory(category.value)" /> <span>{{ category.name }}</span></label>
           }
-        </div>
-
-        <div class="ml-auto flex flex-wrap items-center gap-4">
-          <span class="text-xs text-[#455a70]">
-            {{ totalResults() }} results
-          </span>
-
-          <label>
-            <span class="sr-only">Sort products</span>
-            <select
-              class="rounded-md border border-[#dcdedc] bg-white px-3 py-2 text-xs text-[#334c65]"
-              [ngModel]="sortBy()"
-              (ngModelChange)="onSortChange($event)"
-            >
-              @for (option of sortOptions; track option.value) {
-                <option [value]="option.value">
-                  Sort by: {{ option.label }}
-                </option>
-              }
-            </select>
-          </label>
-        </div>
+        </section>
+        <section class="filter-section"><h3>Price range</h3>
+          <input type="range" class="mb-4 w-full accent-[#B6502C]" min="0" max="200" step="5" aria-label="Maximum price" [ngModel]="maxPrice() ?? 200" (ngModelChange)="onMaxPriceChange($event.toString())" />
+          <div class="grid grid-cols-2 gap-2">
+            <label class="min-w-0 text-xs text-[#526071]">Min<input class="field mt-2 w-full" type="number" min="0" placeholder="0" [ngModel]="minPrice()" (ngModelChange)="onMinPriceChange($event == null ? '' : $event.toString())" /></label>
+            <label class="min-w-0 text-xs text-[#526071]">Max<input class="field mt-2 w-full" type="number" min="0" placeholder="200+" [ngModel]="maxPrice()" (ngModelChange)="onMaxPriceChange($event == null ? '' : $event.toString())" /></label>
+          </div>
+        </section>
+        <section class="filter-section"><h3>Availability</h3><label class="filter-option"><input type="checkbox" [checked]="selectedAvailability() === 'in-stock'" (change)="onAvailabilityChange(selectedAvailability() === 'in-stock' ? '' : 'in-stock')" /> In stock</label></section>
+      </aside>
+    </div>
+    <section class="min-w-0" aria-label="Product results">
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-[#526071]" aria-live="polite">@if (loading()) { Loading collection… } @else { <strong class="text-[#14213A]">{{ totalResults() }}</strong> {{ totalResults() === 1 ? 'piece' : 'pieces' }} found }</p>
+        <label class="flex items-center gap-2 text-xs text-[#526071]"><span>Sort by</span><select class="field max-w-full" [ngModel]="sortBy()" (ngModelChange)="onSortChange($event)">@for (option of sortOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select></label>
       </div>
-
-      <!-- PRODUCT GRID -->
-      @if (loading()) {
-        <p role="status">Loading products...</p>
-      } @else if (loadError()) {
-        <p role="alert">{{ loadError() }}</p>
-        <button type="button" class="underline" (click)="loadCatalog()">Try again</button>
-      } @else if (paginatedProducts().length > 0) {
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          @for (product of paginatedProducts(); track product.id) {
-            <app-product-card
-              [product]="product"
-              (wishlistClicked)="onWishlistClick($event)"
-            ></app-product-card>
-          }
-        </div>
-      } @else {
-        <!-- EMPTY STATE -->
-        <div class="flex min-h-[340px] flex-col items-center justify-center rounded-xl border border-dashed border-[#ddd6cd] bg-white px-5 py-10 text-center">
-          <div class="mb-3 text-4xl text-[#b58a57]">✦</div>
-
-          <h2 class="mb-3 font-serif text-2xl text-[#18314c]">
-            No products found
-          </h2>
-
-          <p class="mb-6 max-w-md text-sm leading-relaxed text-[#65758a]">
-            Products will appear here when they are available from our catalog.
-            You can also try changing your filters.
-          </p>
-
-          <button
-            type="button"
-            class="rounded-md bg-[#b94e2d] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#963e24]"
-            (click)="clearFilters()"
-          >
-            Clear filters
-          </button>
-        </div>
+      @if (activeFilters().length) {
+        <div class="mb-5 flex flex-wrap gap-2" aria-label="Active filters">@for (filter of activeFilters(); track filter) { <button type="button" class="filter-chip" (click)="removeFilter(filter)" [attr.aria-label]="'Remove filter ' + filter">{{ filter }} <span aria-hidden="true">×</span></button> }</div>
       }
-
-      <!-- PAGINATION -->
-      @if (totalResults() > 0) {
-        <div class="mt-8 flex flex-wrap items-center justify-center gap-5">
-          <nav class="flex items-center gap-2" aria-label="Product pages">
-            <button
-              type="button"
-              class="size-9 rounded-md border border-[#e1ded9] bg-white text-sm disabled:cursor-not-allowed disabled:opacity-40"
-              [disabled]="currentPage() === 1"
-              (click)="goToPage(currentPage() - 1)"
-              aria-label="Previous page"
-            >
-              ‹
-            </button>
-
-            @for (page of pages(); track page) {
-              <button
-                type="button"
-                class="size-9 rounded-md border text-xs transition"
-                [class.border-[#b94e2d]]="currentPage() === page"
-                [class.bg-[#b94e2d]]="currentPage() === page"
-                [class.text-white]="currentPage() === page"
-                [class.border-[#e1ded9]]="currentPage() !== page"
-                [class.bg-white]="currentPage() !== page"
-                [attr.aria-current]="currentPage() === page ? 'page' : null"
-                (click)="goToPage(page)"
-              >
-                {{ page }}
-              </button>
-            }
-
-            <button
-              type="button"
-              class="size-9 rounded-md border border-[#e1ded9] bg-white text-sm disabled:cursor-not-allowed disabled:opacity-40"
-              [disabled]="currentPage() === totalPages()"
-              (click)="goToPage(currentPage() + 1)"
-              aria-label="Next page"
-            >
-              ›
-            </button>
+      @if (wishlistMessage()) {
+        <div class="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#EDE5D8] px-4 py-3 text-sm" role="status"><span>{{ wishlistMessage() }}</span>@if (wishlistLoadFailed() && wishlistSignedIn()) { <button type="button" class="text-link" (click)="loadWishlist()">Retry wishlist</button> }</div>
+      }
+      @if (loading()) {
+        <div class="product-grid" role="status" aria-label="Loading products">@for (placeholder of [1,2,3,4,5,6,7,8]; track placeholder) { <div class="skeleton" aria-hidden="true"><div></div><span></span><span></span></div> }</div>
+      } @else if (loadError()) {
+        <div class="empty-state" role="alert"><h2>Unable to load the collection</h2><p>{{ loadError() }}</p><button type="button" class="primary-button" (click)="loadCatalog()">Try again</button></div>
+      } @else if (paginatedProducts().length) {
+        <div class="product-grid" [attr.aria-busy]="wishlistLoading()">@for (product of paginatedProducts(); track product.id) { <app-product-card class="editorial-card" [product]="product" (wishlistClicked)="onWishlistClick($event)" /> }</div>
+      } @else {
+        <div class="empty-state"><svg class="mx-auto mb-5 size-10 text-[#B6502C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5" stroke-linecap="round"/></svg><h2>No products found</h2><p>Try a different search or clear your filters to explore the collection.</p><button class="primary-button" type="button" (click)="clearFilters()">Clear filters</button></div>
+      }
+      @if (!loading() && !loadError() && totalResults() > 0) {
+        <div class="pagination mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[#E8E1D8] pt-6">
+          <p class="text-xs text-[#526071]">Page {{ currentPage() }} of {{ totalPages() }}</p>
+          <nav class="flex flex-wrap items-center gap-2" aria-label="Product pages">
+            <button type="button" class="page-button" [disabled]="currentPage() === 1" (click)="goToPage(currentPage() - 1)" aria-label="Previous page">‹</button>
+            @for (page of pages(); track page) { <button type="button" class="page-button" [class.current]="currentPage() === page" [attr.aria-current]="currentPage() === page ? 'page' : null" (click)="goToPage(page)">{{ page }}</button> }
+            <button type="button" class="page-button" [disabled]="currentPage() === totalPages()" (click)="goToPage(currentPage() + 1)" aria-label="Next page">›</button>
           </nav>
-
-          <label>
-            <span class="sr-only">Products per page</span>
-            <select
-              class="rounded-md border border-[#dcdedc] bg-white px-3 py-2 text-xs"
-              [ngModel]="pageSize()"
-              (ngModelChange)="onPageSizeChange($event)"
-            >
-              <option [value]="8">8 per page</option>
-              <option [value]="12">12 per page</option>
-              <option [value]="24">24 per page</option>
-            </select>
-          </label>
+          <label><span class="sr-only">Products per page</span><select class="field" [ngModel]="pageSize()" (ngModelChange)="onPageSizeChange($event)"><option [value]="8">8 per page</option><option [value]="12">12 per page</option><option [value]="24">24 per page</option></select></label>
         </div>
       }
     </section>
