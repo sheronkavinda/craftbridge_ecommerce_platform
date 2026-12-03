@@ -1,4 +1,3 @@
-
 import {
   Component,
   computed,
@@ -25,6 +24,7 @@ import {
 } from '../../../shared/components/product-card/product-card';
 
 import { WishlistApi } from '../services/wishlist-api';
+import { AuthService } from '../../../core/auth/auth.service';
 
 type SortOption =
   | 'relevant'
@@ -50,6 +50,7 @@ export class Shop implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly wishlistApi = inject(WishlistApi);
+  private readonly auth = inject(AuthService);
 
   private readonly http = inject(HttpClient);
   private readonly catalogApi = inject(StorefrontApi);
@@ -63,12 +64,18 @@ export class Shop implements OnInit {
   // Wishlist state
   readonly wishlistLoading = signal(false);
   readonly wishlistMessage = signal('');
+  readonly wishlistReady = signal(false);
+  readonly wishlistSignedIn = signal(false);
+  readonly wishlistLoadFailed = signal(false);
+  readonly filtersOpen = signal(false);
 
   ngOnInit(): void {
     this.loadCatalog();
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const search = params.get('search') ?? '';
       this.onSearchChange(search);
+      this.selectedCategories.set([...new Set(params.getAll('category')
+        .map(value => value.trim().toLowerCase()).filter(Boolean))]);
     });
   }
 
@@ -139,6 +146,7 @@ export class Shop implements OnInit {
         })));
 
         this.loading.set(false);
+        this.loadWishlist();
 
         return from(result.products).pipe(
           mergeMap(item => this.catalogApi.getProductImages(item.id).pipe(
@@ -340,6 +348,25 @@ export class Shop implements OnInit {
     this.currentPage.set(1);
   }
 
+  // Keep category selection and the URL in sync, including browser history.
+  private syncCategoryUrl(): void {
+    const categories = this.selectedCategories();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        category: categories.length ? categories : null,
+        search: this.searchQuery().trim() || null,
+      },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  clearCategories(): void {
+    this.selectedCategories.set([]);
+    this.currentPage.set(1);
+    this.syncCategoryUrl();
+  }
+
   // Category filter
   toggleCategory(category: string): void {
     const current = this.selectedCategories();
@@ -353,6 +380,7 @@ export class Shop implements OnInit {
     );
 
     this.currentPage.set(1);
+    this.syncCategoryUrl();
   }
 
   // Minimum price
@@ -421,6 +449,7 @@ export class Shop implements OnInit {
   removeFilter(filter: string): void {
     if (filter.startsWith('Search: ')) {
       this.searchQuery.set('');
+      this.syncCategoryUrl();
 
     } else if (
       this.selectedCategories().includes(filter)
@@ -431,6 +460,7 @@ export class Shop implements OnInit {
             (item) => item !== filter
           )
       );
+      this.syncCategoryUrl();
 
     } else if (filter.startsWith('Min: ')) {
       this.minPrice.set(null);
@@ -468,21 +498,56 @@ export class Shop implements OnInit {
     this.minimumRating.set(null);
     this.currentPage.set(1);
 
-    if (this.route.snapshot.queryParamMap.has('search')) {
+    if (this.route.snapshot.queryParamMap.has('search') ||
+        this.route.snapshot.queryParamMap.has('category')) {
       void this.router.navigate([], {
         relativeTo: this.route,
-        queryParams: { search: null },
+        queryParams: { search: null, category: null },
         queryParamsHandling: 'merge',
         replaceUrl: true,
       });
     }
   }
 
+  loadWishlist(): void {
+    this.wishlistSignedIn.set(this.auth.isLoggedIn());
+    if (this.wishlistLoading()) return;
+    this.wishlistReady.set(false);
+    this.wishlistLoadFailed.set(false);
+    this.wishlistMessage.set('');
+    if (!this.wishlistSignedIn()) {
+      this.products.update(items => items.map(item => ({ ...item, isWishlisted: false })));
+      return;
+    }
+    this.wishlistLoading.set(true);
+    this.wishlistApi.getWishlist().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
+        const ids = new Set((response.items ?? []).map(item => String(item.productId)));
+        this.products.update(items => items.map(item => ({ ...item, isWishlisted: ids.has(item.id) })));
+        this.wishlistReady.set(true);
+        this.wishlistLoading.set(false);
+      },
+      error: () => {
+        this.wishlistLoading.set(false);
+        this.wishlistSignedIn.set(this.auth.isLoggedIn());
+        this.wishlistLoadFailed.set(true);
+        this.wishlistMessage.set('Could not load your wishlist. Please try again.');
+      },
+    });
+  }
+
   // Wishlist Add / Remove
   onWishlistClick(productId: string): void {
+    this.wishlistSignedIn.set(this.auth.isLoggedIn());
+    if (!this.wishlistSignedIn()) {
+      this.wishlistMessage.set('Please sign in to manage your wishlist.');
+      return;
+    }
     if (this.wishlistLoading()) {
       return;
     }
+
+    if (!this.wishlistReady()) { this.loadWishlist(); return; }
 
     const product = this.products().find(
       (item) => item.id === productId
@@ -499,6 +564,7 @@ export class Shop implements OnInit {
     if (product.isWishlisted) {
       this.wishlistApi
         .removeFromWishlist(productId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: () => {
             this.products.update((items) =>
@@ -530,6 +596,7 @@ export class Shop implements OnInit {
     // Add to wishlist
     this.wishlistApi
       .addToWishlist(productId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.products.update((items) =>
@@ -561,6 +628,7 @@ export class Shop implements OnInit {
     err: HttpErrorResponse
   ): void {
     this.wishlistLoading.set(false);
+    this.wishlistSignedIn.set(this.auth.isLoggedIn());
 
     if (err.status === 401) {
       this.wishlistMessage.set(
