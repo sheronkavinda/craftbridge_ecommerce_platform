@@ -139,13 +139,24 @@
 
       <h2>Product details</h2>
 
+      @if (item(); as product) {
+        <p role="status">Review status: <strong>{{ product.status.replaceAll('_', ' ') }}</strong></p>
+        @if (product.submitted_at && product.status === 'pending_review') {
+          <p>Submitted {{ product.submitted_at | date: 'medium' }}. Editing is paused during review.</p>
+        }
+        @if (product.status === 'rejected' && product.rejection_reason) {
+          <p role="alert">Rejection reason: {{ product.rejection_reason }}</p>
+          <p>Revise and save the listing before resubmitting it.</p>
+        }
+      }
+
       <form
         #form="ngForm"
         (ngSubmit)="save()"
       >
 
         <fieldset
-          [disabled]="busy() || item()?.status === 'archived'"
+          [disabled]="busy() || !canEdit()"
         >
 
           <label>
@@ -214,38 +225,7 @@
 
           </label>
 
-          @if (id) {
-
-            <label>
-
-              Visibility
-
-              <select
-                name="status"
-                [(ngModel)]="status"
-              >
-
-                <option value="draft">
-                  Draft
-                </option>
-
-                <option value="published">
-                  Published
-                </option>
-
-                @if (item()?.status === 'archived') {
-
-                  <option value="archived">
-                    Archived
-                  </option>
-
-                }
-
-              </select>
-
-            </label>
-
-          } @else {
+          @if (!id) {
 
             <label>
 
@@ -293,6 +273,12 @@
 
       </form>
 
+      @if (item()?.status === 'draft' || item()?.status === 'rejected') {
+        <button type="button" class="editor-action-button" (click)="submitForReview()" [disabled]="busy() || !canSubmit()">
+          {{ item()?.status === 'rejected' ? 'Resubmit for review' : 'Submit for review' }}
+        </button>
+      }
+
     </section>
 
     @if (item(); as p) {
@@ -311,7 +297,7 @@
               [alt]="i.alt_text || p.title"
             />
 
-            @if (p.status !== 'archived') {
+            @if (canEdit()) {
 
               <button
                 type="button"
@@ -331,7 +317,7 @@
 
         }
 
-        @if (p.status !== 'archived') {
+        @if (canEdit()) {
 
           <fieldset
             [disabled]="busy() || images().length >= 8"

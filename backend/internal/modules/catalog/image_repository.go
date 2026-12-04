@@ -1,4 +1,3 @@
-
 package catalog
 
 import (
@@ -53,7 +52,7 @@ func (r *Repository) AddProductImage(
 		WHERE p.id = $1
 		  AND s.owner_user_id = $2
 		  AND s.status = 'active'
-		  AND p.status <> 'archived'
+		  AND p.status IN ('draft', 'rejected')
 		FOR UPDATE OF p
 	`, productID, userID).Scan(&ownedProductID)
 
@@ -92,6 +91,10 @@ func (r *Repository) AddProductImage(
 	`, productID, imageURL, altText, imageCount))
 
 	if err != nil {
+		return nil, err
+	}
+
+	if _, err = tx.Exec(ctx, `UPDATE products SET updated_at=clock_timestamp() WHERE id=$1`, productID); err != nil {
 		return nil, err
 	}
 
@@ -166,24 +169,43 @@ func (r *Repository) RemoveProductImage(
 	ctx context.Context,
 	userID, imageID int64,
 ) (string, error) {
-
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback(ctx)
+	var productID int64
+	err = tx.QueryRow(ctx, `
+		SELECT p.id FROM product_images pi
+		JOIN products p ON p.id=pi.product_id
+		JOIN shops s ON s.id=p.shop_id
+		WHERE pi.id=$1 AND s.owner_user_id=$2 AND s.status='active'
+		  AND p.status IN ('draft','rejected') FOR UPDATE OF p
+	`, imageID, userID).Scan(&productID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrImageNotFound
+	}
+	if err != nil {
+		return "", err
+	}
 	var imageURL string
-
-	err := r.db.QueryRow(ctx, `
-		DELETE FROM product_images pi
-		USING products p, shops s
-		WHERE pi.id = $1
-		  AND pi.product_id = p.id
-		  AND p.shop_id = s.id
-		  AND s.owner_user_id = $2
-		  AND s.status = 'active'
-		  AND p.status <> 'archived'
+	err = tx.QueryRow(ctx, `
+		DELETE FROM product_images pi WHERE pi.id=$1 AND pi.product_id=$2
 		RETURNING pi.image_url
-	`, imageID, userID).Scan(&imageURL)
+	`, imageID, productID).Scan(&imageURL)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrImageNotFound
 	}
 
-	return imageURL, err
+	if err != nil {
+		return "", err
+	}
+	if _, err = tx.Exec(ctx, `UPDATE products SET updated_at=clock_timestamp() WHERE id=$1`, productID); err != nil {
+		return "", err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	return imageURL, nil
 }

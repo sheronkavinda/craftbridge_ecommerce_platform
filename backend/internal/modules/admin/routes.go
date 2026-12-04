@@ -13,6 +13,8 @@ func RegisterRoutes(rg *gin.RouterGroup, handler *Handler) {
 	{
 		adminGroup.GET("/dashboard", handler.GetDashboardSummary)
 		adminGroup.GET("/orders", handler.ListOrders)
+		adminGroup.GET("/products/pending", handler.ListPendingProducts)
+		adminGroup.POST("/products/:id/decision", handler.DecideProduct)
 
 		adminGroup.GET("/users", handler.ListUsers)
 		adminGroup.PATCH("/users/:id/status", handler.UpdateUserStatus)

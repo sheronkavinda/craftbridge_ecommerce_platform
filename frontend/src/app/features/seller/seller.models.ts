@@ -23,7 +23,11 @@ export interface ProductDetails {
 }
 export interface Product extends ProductDetails {
   id: number;
-  status: 'draft' | 'published' | 'archived';
+  status: 'draft' | 'pending_review' | 'rejected' | 'published' | 'archived';
+  updated_at?: string;
+  submitted_at?: string;
+  reviewed_at?: string;
+  rejection_reason?: string;
   currency: string;
   available_qty: number;
   reserved_qty: number;

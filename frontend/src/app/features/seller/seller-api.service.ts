@@ -67,8 +67,11 @@ export class SellerApi {
       stock_quantity: stock,
     });
   }
-  save(id: number, details: ProductDetails, status: Product['status']) {
-    return this.http.patch(this.products + '/' + id, { ...details, status });
+  save(id: number, details: ProductDetails) {
+    return this.http.patch(this.products + '/' + id, details);
+  }
+  submit(id: number) {
+    return this.http.post<{ product: Product }>(this.products + '/' + id + '/submit', {});
   }
   archive(id: number) {
     return this.http.delete(this.products + '/' + id);

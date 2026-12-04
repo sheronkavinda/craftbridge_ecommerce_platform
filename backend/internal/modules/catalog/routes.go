@@ -1,4 +1,3 @@
-
 package catalog
 
 import "github.com/gin-gonic/gin"
@@ -26,6 +25,7 @@ func RegisterRoutes(
 	sellerRoutes.GET("/products/:id", handler.GetMyProduct)
 	sellerRoutes.POST("/products", handler.CreateProduct)
 	sellerRoutes.PATCH("/products/:id", handler.UpdateProduct)
+	sellerRoutes.POST("/products/:id/submit", handler.SubmitProduct)
 	sellerRoutes.DELETE("/products/:id", handler.ArchiveProduct)
 }
 

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"unicode"
+
+	"github.com/jackc/pgx/v5"
 )
 
 var ErrInvalidAuditInput = errors.New("invalid audit log input")
@@ -27,6 +29,27 @@ func NewService(repo RepositoryStore) *Service {
 
 // LogAction sanitizes and validates inputs before persisting an immutable audit trail entry.
 func (s *Service) LogAction(ctx context.Context, input CreateAuditLogInput) (*AuditLog, error) {
+	input, err := normalizeAuditInput(input)
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.Create(ctx, input)
+}
+
+// LogActionTx uses the same validation inside a caller's transaction.
+func LogActionTx(ctx context.Context, tx pgx.Tx, input CreateAuditLogInput) error {
+	input, err := normalizeAuditInput(input)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO audit_logs
+		(actor_id, actor_name, action, target, outcome, request_id, details)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`, input.ActorID, input.ActorName,
+		input.Action, input.Target, input.Outcome, input.RequestID, input.Details)
+	return err
+}
+
+func normalizeAuditInput(input CreateAuditLogInput) (CreateAuditLogInput, error) {
 	input.ActorID = sanitizeText(input.ActorID, 128)
 	input.ActorName = sanitizeText(input.ActorName, 128)
 	input.Action = strings.ToUpper(sanitizeText(input.Action, 64))
@@ -36,7 +59,7 @@ func (s *Service) LogAction(ctx context.Context, input CreateAuditLogInput) (*Au
 	input.Details = sanitizeText(input.Details, 1024)
 
 	if input.Action == "" || input.Target == "" {
-		return nil, ErrInvalidAuditInput
+		return input, ErrInvalidAuditInput
 	}
 	if input.ActorID == "" {
 		input.ActorID = "system"
@@ -48,7 +71,7 @@ func (s *Service) LogAction(ctx context.Context, input CreateAuditLogInput) (*Au
 		input.Outcome = "SUCCESS"
 	}
 
-	return s.repo.Create(ctx, input)
+	return input, nil
 }
 
 // ListLogs sanitizes filter parameters and returns append-only audit log entries.

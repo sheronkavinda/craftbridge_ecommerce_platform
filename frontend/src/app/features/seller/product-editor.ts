@@ -63,7 +63,6 @@ export class ProductEditor implements OnInit, OnDestroy {
   category: number | null = null;
   price = '';
   stock: number | null = 0;
-  status: Product['status'] = 'draft';
 
   delta: number | null = null;
   reason = '';
@@ -151,7 +150,6 @@ export class ProductEditor implements OnInit, OnDestroy {
       this.description = p.description;
       this.category = p.category_id;
       this.price = (p.price_cents / 100).toFixed(2);
-      this.status = p.status;
 
     }
   }
@@ -220,7 +218,7 @@ export class ProductEditor implements OnInit, OnDestroy {
 
       // Update an existing product
       await firstValueFrom(
-        this.api.save(this.id, details, this.status)
+        this.api.save(this.id, details)
       );
 
       this.showSuccess('Product updated successfully!');
@@ -231,6 +229,30 @@ export class ProductEditor implements OnInit, OnDestroy {
       );
 
     }, 'save');
+  }
+
+  canEdit(): boolean {
+    const status = this.item()?.status;
+    return !this.id || status === 'draft' || status === 'rejected';
+  }
+
+  canSubmit(): boolean {
+    const product = this.item();
+    if (!product) return false;
+    if (product.status === 'draft') return true;
+    return product.status === 'rejected' && Boolean(
+      product.updated_at && product.reviewed_at &&
+      Date.parse(product.updated_at) > Date.parse(product.reviewed_at)
+    );
+  }
+
+  submitForReview(): void {
+    if (!this.id || !this.canSubmit()) return;
+    void this.run(async () => {
+      await firstValueFrom(this.api.submit(this.id));
+      this.showSuccess('Product submitted for admin review.');
+      await this.refreshAfterSuccess(true, 'Product submission');
+    });
   }
 
   // Archive a product
@@ -407,6 +429,8 @@ export class ProductEditor implements OnInit, OnDestroy {
       this.showSuccess(
         'Image removed successfully!'
       );
+
+      await this.refreshAfterSuccess(false, 'Image removal');
 
     });
   }

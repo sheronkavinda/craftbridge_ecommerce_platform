@@ -1,0 +1,60 @@
+<section class="mx-auto flex max-w-6xl flex-col gap-6">
+  <header>
+    <h1 class="font-serif-display text-2xl font-bold text-ink md:text-3xl">Product moderation</h1>
+    <p class="mt-1 text-sm text-ink-secondary">Review seller submissions before they appear in the marketplace.</p>
+  </header>
+  @if (notice()) { <p role="status" class="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{{ notice() }}</p> }
+  @if (error()) { <div role="alert" class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">{{ error() }} <button type="button" (click)="load()" class="underline">Retry</button></div> }
+  <section aria-label="Pending listings" class="rounded-xl border border-line bg-surface p-4 shadow-xs md:p-6">
+    @if (loading()) {
+      <p role="status" class="py-8 text-center text-sm text-ink-secondary">Loading pending listings…</p>
+    } @else if (!error() && items().length === 0) {
+      <p class="py-8 text-center text-sm text-ink-secondary">No listings await review.</p>
+    } @else if (!error()) {
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-left text-sm">
+          <thead class="border-b border-line text-xs uppercase text-ink-secondary">
+            <tr><th scope="col" class="p-3">Product</th><th scope="col" class="p-3">Shop</th><th scope="col" class="p-3">Category</th><th scope="col" class="p-3">Submitted</th><th scope="col" class="p-3">Actions</th></tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track item.id) {
+              <tr class="border-b border-line last:border-0">
+                <td class="p-3 font-semibold">#{{ item.id }} · {{ item.title }}</td>
+                <td class="p-3">{{ item.shop_name }}</td>
+                <td class="p-3">{{ item.category_name }}</td>
+                <td class="p-3">{{ item.submitted_at | date: 'medium' }}</td>
+                <td class="p-3"><div class="flex flex-wrap gap-2">
+                  <button type="button" (click)="decide(item, 'approve')" [disabled]="busyID() !== null" class="rounded-md border border-emerald-300 px-2 py-1 text-emerald-800">Approve</button>
+                  <button type="button" (click)="openReject(item)" [disabled]="busyID() !== null" class="rounded-md border border-red-300 px-2 py-1 text-red-800">Reject</button>
+                  <button type="button" (click)="decide(item, 'archive')" [disabled]="busyID() !== null" class="rounded-md border border-line px-2 py-1">Archive</button>
+                </div></td>
+              </tr>
+              <tr class="border-b border-line bg-cream-50"><td colspan="5" class="p-3">
+                <div class="flex gap-4">
+                  @if (item.image_url) { <img [src]="api.productImageUrl(item.image_url)" [alt]="item.title" class="h-24 w-24 rounded object-cover" /> }
+                  <div><p class="font-semibold">Preview · {{ item.price_cents | money: item.currency }}</p><p class="mt-1 whitespace-pre-wrap text-ink-secondary">{{ item.description }}</p><p class="mt-1 text-xs text-ink-secondary">{{ item.available_qty }} available</p></div>
+                </div>
+              </td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (!loading() && !error() && total() > 0) {
+      <nav aria-label="Moderation pages" class="mt-4 flex items-center justify-between border-t border-line pt-4 text-sm">
+        <span>Page {{ pageNumber() }} of {{ pageCount() }}</span>
+        <div class="flex gap-2"><button type="button" (click)="previous()" [disabled]="offset() === 0">Previous</button><button type="button" (click)="next()" [disabled]="offset() + pageSize >= total()">Next</button></div>
+      </nav>
+    }
+  </section>
+  @if (selected(); as item) {
+    <div role="dialog" aria-modal="true" aria-label="Reject listing" class="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4">
+      <div class="w-full max-w-md rounded-xl bg-surface p-6 shadow-xl">
+        <h2 class="font-serif-display text-xl font-bold">Reject {{ item.title }}?</h2>
+        <label for="rejection-reason" class="mt-4 block text-sm">Reason (required)</label>
+        <textarea id="rejection-reason" [ngModel]="rejectionReason()" (ngModelChange)="rejectionReason.set($event)" maxlength="1000" rows="4" class="mt-2 w-full rounded-md border border-line p-2"></textarea>
+        <div class="mt-4 flex justify-end gap-3"><button type="button" (click)="closeReject()">Cancel</button><button type="button" (click)="reject()" [disabled]="rejectionReason().trim().length < 3 || busyID() !== null" class="rounded-md bg-red-700 px-3 py-2 text-white disabled:opacity-50">Reject listing</button></div>
+      </div>
+    </div>
+  }
+</section>

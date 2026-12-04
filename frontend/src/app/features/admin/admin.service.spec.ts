@@ -21,6 +21,19 @@ describe('AdminService', () => {
     httpMock.verify();
   });
 
+  it('loads pending product moderation and posts a rejection reason', () => {
+    service.listPendingProducts(20, 40).subscribe((page) => expect(page.total).toBe(1));
+    const list = httpMock.expectOne((request) => request.url === `${baseUrl}/admin/products/pending`);
+    expect(list.request.params.get('limit')).toBe('20');
+    expect(list.request.params.get('offset')).toBe('40');
+    list.flush({ data: { items: [], total: 1, limit: 20, offset: 40 } });
+    service.decideProduct(7, 'reject', 'Poor quality photos').subscribe((product) => expect(product.id).toBe(7));
+    const decision = httpMock.expectOne(`${baseUrl}/admin/products/7/decision`);
+    expect(decision.request.method).toBe('POST');
+    expect(decision.request.body).toEqual({ decision: 'reject', reason: 'Poor quality photos' });
+    decision.flush({ data: { id: 7 } });
+  });
+
   it('sends validated Admin Orders filter and pagination parameters', () => {
     service.listOrders('processing', 'paid', 20, 40).subscribe((page) => {
       expect(page.total).toBe(1);

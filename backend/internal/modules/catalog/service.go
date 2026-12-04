@@ -1,4 +1,3 @@
-
 package catalog
 
 import (
@@ -13,8 +12,9 @@ import (
 var (
 	ErrInvalidProductInput = errors.New("invalid product data")
 	ErrProductNotFound     = errors.New("product not found")
-	ErrShopUnavailable    = errors.New("approved active seller shop required")
+	ErrShopUnavailable     = errors.New("approved active seller shop required")
 	ErrCategoryUnavailable = errors.New("product category not found or inactive")
+	ErrInvalidTransition   = errors.New("product status has changed or transition is not allowed")
 )
 
 // ProductView includes product, shop and stock details.
@@ -171,15 +171,7 @@ func (s *Service) UpdateProduct(
 	}
 
 	if req.Status != nil {
-		value := strings.TrimSpace(*req.Status)
-
-		if value != "draft" &&
-			value != "published" &&
-			value != "archived" {
-			return nil, ErrInvalidProductInput
-		}
-
-		req.Status = &value
+		return nil, ErrInvalidProductInput
 	}
 
 	p, err := s.repo.UpdateProduct(ctx, userID, productID, req)
@@ -189,6 +181,50 @@ func (s *Service) UpdateProduct(
 	}
 
 	return p, err
+}
+
+func (s *Service) SubmitProduct(ctx context.Context, sellerID, productID int64) (*Product, error) {
+	if sellerID <= 0 || productID <= 0 {
+		return nil, ErrInvalidProductInput
+	}
+	return s.repo.SubmitProduct(ctx, sellerID, productID)
+}
+
+type ModerationItem struct {
+	ProductView
+	ImageURL string `json:"image_url"`
+}
+
+type ModerationPage struct {
+	Items  []ModerationItem `json:"items"`
+	Total  int64            `json:"total"`
+	Limit  int              `json:"limit"`
+	Offset int              `json:"offset"`
+}
+
+func (s *Service) ListPendingModeration(ctx context.Context, limit, offset int) (*ModerationPage, error) {
+	if limit < 1 || limit > 100 || offset < 0 {
+		return nil, ErrInvalidProductInput
+	}
+	return s.repo.ListPendingModeration(ctx, limit, offset)
+}
+
+func (s *Service) ModerateProduct(ctx context.Context, productID int64, actorID, actorName, requestID, decision, reason string) (*Product, error) {
+	if productID <= 0 || strings.TrimSpace(actorID) == "" {
+		return nil, ErrInvalidProductInput
+	}
+	decision = strings.ToLower(strings.TrimSpace(decision))
+	reason = strings.TrimSpace(reason)
+	if decision != "approve" && decision != "reject" && decision != "archive" {
+		return nil, ErrInvalidProductInput
+	}
+	if decision == "reject" && (utf8.RuneCountInString(reason) < 3 || utf8.RuneCountInString(reason) > 1000) {
+		return nil, ErrInvalidProductInput
+	}
+	if decision != "reject" && reason != "" {
+		return nil, ErrInvalidProductInput
+	}
+	return s.repo.ModerateProduct(ctx, productID, actorID, actorName, requestID, decision, reason)
 }
 
 // Archive a product without deleting its history.

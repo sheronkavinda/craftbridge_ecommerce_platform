@@ -326,6 +326,7 @@ func main() {
 	catalogRepo := catalog.NewRepository(dbPool)
 	catalogService := catalog.NewService(catalogRepo)
 	catalogHandler := catalog.NewHandler(catalogService)
+	adminHandler.SetProductModerator(catalogService)
 
 	catalogUploadDir := cfg.CatalogUploadDir
 	imageStore, err := catalog.NewLocalImageStore(catalogUploadDir)

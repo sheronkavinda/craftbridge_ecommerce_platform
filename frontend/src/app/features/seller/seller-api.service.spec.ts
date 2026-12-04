@@ -100,4 +100,18 @@ describe('SellerApi (orders & fulfillment)', () => {
     });
     req.flush({ message: 'Fulfillment updated' });
   });
+
+  it('saves product details without status and submits through the review endpoint', () => {
+    const details = { category_id: 2, title: 'Clay bowl', description: 'Handmade bowl', price_cents: 2500 };
+    api.save(7, details).subscribe();
+    const save = httpMock.expectOne(`${base}/seller/products/7`);
+    expect(save.request.method).toBe('PATCH');
+    expect(save.request.body).toEqual(details);
+    expect(save.request.body.status).toBeUndefined();
+    save.flush({ product: { id: 7, status: 'draft' } });
+    api.submit(7).subscribe((result) => expect(result.product.status).toBe('pending_review'));
+    const submit = httpMock.expectOne(`${base}/seller/products/7/submit`);
+    expect(submit.request.method).toBe('POST');
+    submit.flush({ product: { id: 7, status: 'pending_review' } });
+  });
 });

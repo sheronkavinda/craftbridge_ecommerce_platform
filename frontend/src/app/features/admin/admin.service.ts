@@ -5,6 +5,8 @@ import { environment } from '../../../environments/environment';
 import {
   ApiResponse,
 	AdminOrderPage,
+  PendingProduct,
+  PendingProductPage,
   AuditLog,
   Category,
   CategoryPayload,
@@ -35,6 +37,21 @@ export class AdminService {
     return this.http
       .get<ApiResponse<AdminOrderPage>>(`${this.baseUrl}/admin/orders`, { params })
       .pipe(map((res) => res.data));
+  }
+
+  listPendingProducts(limit = 20, offset = 0): Observable<PendingProductPage> {
+    const params = new HttpParams().set('limit', limit).set('offset', offset);
+    return this.http.get<ApiResponse<PendingProductPage>>(`${this.baseUrl}/admin/products/pending`, { params })
+      .pipe(map((res) => res.data));
+  }
+
+  decideProduct(id: number, decision: 'approve' | 'reject' | 'archive', reason = ''): Observable<PendingProduct> {
+    return this.http.post<ApiResponse<PendingProduct>>(`${this.baseUrl}/admin/products/${id}/decision`, { decision, reason })
+      .pipe(map((res) => res.data));
+  }
+
+  productImageUrl(path: string): string {
+    return new URL(path, new URL(this.baseUrl, document.baseURI)).href;
   }
 
   getDashboardSummary(): Observable<DashboardSummary> {
