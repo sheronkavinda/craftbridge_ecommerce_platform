@@ -108,6 +108,59 @@ type AdminOrderPage struct {
 	Offset int                 `json:"offset"`
 }
 
+// AdminOrderDetail is a read-only projection without buyer contact or gateway payloads.
+type AdminOrderDetail struct {
+	ID                 int64                    `json:"id"`
+	Status             string                   `json:"status"`
+	PaymentStatus      string                   `json:"payment_status"`
+	SubtotalCents      int64                    `json:"subtotal_cents"`
+	ShippingTotalCents int64                    `json:"shipping_total_cents"`
+	GrandTotalCents    int64                    `json:"grand_total_cents"`
+	Currency           string                   `json:"currency"`
+	CreatedAt          time.Time                `json:"created_at"`
+	SellerOrders       []AdminSellerOrderDetail `json:"seller_orders"`
+	Payment            AdminPaymentDetail       `json:"payment"`
+}
+
+type AdminSellerOrderDetail struct {
+	ID                int64                  `json:"id"`
+	ShopID            int64                  `json:"shop_id"`
+	ShopName          string                 `json:"shop_name"`
+	Status            string                 `json:"status"`
+	SubtotalCents     int64                  `json:"subtotal_cents"`
+	ShippingCents     int64                  `json:"shipping_cents"`
+	ShipmentStatus    *string                `json:"shipment_status"`
+	Carrier           *string                `json:"carrier"`
+	TrackingReference *string                `json:"tracking_reference"`
+	Items             []AdminOrderItemDetail `json:"items"`
+}
+
+type AdminOrderItemDetail struct {
+	ID             int64  `json:"id"`
+	ProductID      int64  `json:"product_id"`
+	Title          string `json:"title"`
+	UnitPriceCents int64  `json:"unit_price_cents"`
+	Quantity       int32  `json:"quantity"`
+	LineTotalCents int64  `json:"line_total_cents"`
+}
+
+type AdminPaymentDetail struct {
+	ProviderReference         *string             `json:"provider_reference"`
+	CapturedAmountCents       int64               `json:"captured_amount_cents"`
+	CompletedRefundTotalCents int64               `json:"completed_refund_total_cents"`
+	NetCapturedCents          int64               `json:"net_captured_cents"`
+	RemainingRefundableCents  int64               `json:"remaining_refundable_cents"`
+	Refunds                   []AdminRefundDetail `json:"refunds"`
+}
+
+type AdminRefundDetail struct {
+	ID          string    `json:"id"`
+	AmountCents int64     `json:"amount_cents"`
+	Status      string    `json:"status"`
+	Reason      string    `json:"reason"`
+	Date        time.Time `json:"date"`
+}
+
 type checkoutItem struct {
 	ProductID int64
 	ShopID    int64

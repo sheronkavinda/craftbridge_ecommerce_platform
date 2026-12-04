@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   ApiResponse,
 	AdminOrderPage,
+  AdminOrderDetail,
   PendingProduct,
   PendingProductPage,
   AuditLog,
@@ -36,6 +37,11 @@ export class AdminService {
     if (paymentStatus) params = params.set('payment_status', paymentStatus);
     return this.http
       .get<ApiResponse<AdminOrderPage>>(`${this.baseUrl}/admin/orders`, { params })
+      .pipe(map((res) => res.data));
+  }
+
+  getOrderDetail(id: number): Observable<AdminOrderDetail> {
+    return this.http.get<ApiResponse<AdminOrderDetail>>(`${this.baseUrl}/admin/orders/${id}`)
       .pipe(map((res) => res.data));
   }
 

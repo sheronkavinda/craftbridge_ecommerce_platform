@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,8 +16,53 @@ import (
 )
 
 type fakeAdminOrderReader struct {
-	filter order.AdminOrderFilter
-	page   *order.AdminOrderPage
+	filter    order.AdminOrderFilter
+	page      *order.AdminOrderPage
+	detail    *order.AdminOrderDetail
+	detailErr error
+}
+
+func TestAdminOrderDetailRoute(t *testing.T) {
+	reader := &fakeAdminOrderReader{detail: &order.AdminOrderDetail{ID: 42, Currency: "USD",
+		SellerOrders: []order.AdminSellerOrderDetail{}, Payment: order.AdminPaymentDetail{Refunds: []order.AdminRefundDetail{}}}}
+	router := adminOrderRouter(reader)
+	request := func(path, role string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if role != "" {
+			req.Header.Set("X-Actor-Role", role)
+			req.Header.Set("X-Actor-ID", "1")
+		}
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, req)
+		return res
+	}
+	path := "/api/v1/admin/orders/42"
+	if got := request(path, "").Code; got != http.StatusUnauthorized {
+		t.Fatalf("signed out: %d", got)
+	}
+	if got := request(path, "buyer").Code; got != http.StatusForbidden {
+		t.Fatalf("buyer: %d", got)
+	}
+	if got := request(path, "admin").Code; got != http.StatusOK {
+		t.Fatalf("admin: %d", got)
+	}
+	for _, bad := range []string{"0", "-1", "abc", "999999999999999999999"} {
+		if got := request("/api/v1/admin/orders/"+bad, "admin").Code; got != http.StatusBadRequest {
+			t.Fatalf("id %s: %d", bad, got)
+		}
+	}
+	reader.detailErr = order.ErrOrderNotFound
+	if got := request(path, "admin").Code; got != http.StatusNotFound {
+		t.Fatalf("missing: %d", got)
+	}
+	reader.detailErr = errors.New("database failure")
+	if got := request(path, "admin").Code; got != http.StatusInternalServerError {
+		t.Fatalf("error: %d", got)
+	}
+}
+
+func (f *fakeAdminOrderReader) GetAdminOrderDetail(_ context.Context, _ int64) (*order.AdminOrderDetail, error) {
+	return f.detail, f.detailErr
 }
 
 func (f *fakeAdminOrderReader) ListAdminOrders(_ context.Context, filter order.AdminOrderFilter) (*order.AdminOrderPage, error) {

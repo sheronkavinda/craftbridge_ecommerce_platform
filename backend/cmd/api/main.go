@@ -321,7 +321,9 @@ func main() {
 
 	adminRepo := admin.NewRepository(dbPool)
 	adminService := admin.NewService(adminRepo, auditService)
-	adminHandler := admin.NewHandler(adminService, order.NewService(dbPool, nil))
+	adminOrderService := order.NewService(dbPool, nil)
+	adminOrderService.SetRefundWindowDays(cfg.RefundWindowDays)
+	adminHandler := admin.NewHandler(adminService, adminOrderService)
 
 	// Initialize Member 02 modules (Seller, Catalog, Inventory, Media).
 	sellerRepo := seller.NewRepository(dbPool)

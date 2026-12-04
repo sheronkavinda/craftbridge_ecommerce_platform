@@ -25,6 +25,30 @@ func (h *Handler) SetProductModerator(moderator ProductModerator) { h.moderator 
 
 type AdminOrderReader interface {
 	ListAdminOrders(context.Context, order.AdminOrderFilter) (*order.AdminOrderPage, error)
+	GetAdminOrderDetail(context.Context, int64) (*order.AdminOrderDetail, error)
+}
+
+func (h *Handler) GetOrderDetail(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid order ID"})
+		return
+	}
+	if h.orders == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "order reader unavailable"})
+		return
+	}
+	item, err := h.orders.GetAdminOrderDetail(c.Request.Context(), id)
+	if errors.Is(err, order.ErrOrderNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "order not found"})
+		return
+	}
+	if err != nil {
+		log.Printf("admin order detail error: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load order"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": item})
 }
 
 // NewHandler creates a new admin HTTP handler.

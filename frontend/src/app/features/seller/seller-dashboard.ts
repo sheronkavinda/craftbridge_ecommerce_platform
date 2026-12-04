@@ -9,7 +9,7 @@ import { SellerThumbnail } from './seller-thumbnail';
 import { Dashboard, Product, Shop } from './seller.models';
 
 type ImageKind = 'profile' | 'banner';
-type Filter = 'all' | Product['status'] | 'low-stock';
+type Filter = 'all' | 'published' | 'draft' | 'archived' | 'low-stock';
 type PendingImage = { file: File; url: string };
 
 @Component({
