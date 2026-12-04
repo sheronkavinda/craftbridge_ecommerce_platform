@@ -212,13 +212,13 @@
           </p>
         </article>
 
-        <!-- Approved Refunds -->
+        <!-- Completed Refunds -->
         <article
           class="flex flex-col justify-between rounded-xl border border-line bg-surface p-5 shadow-xs"
         >
           <div>
             <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
-              Approved refunds
+              Completed refunds
             </h3>
             <p class="mt-2 font-serif-display text-2xl font-bold tabular-nums text-red-700">
               {{ summary.total_refunds | currencyLkr }}
@@ -226,7 +226,7 @@
           </div>
           <p class="mt-3 text-xs text-ink-secondary">
             {{ summary.refund_count }}
-            {{ summary.refund_count === 1 ? 'approved refund' : 'approved refunds' }}
+            {{ summary.refund_count === 1 ? 'completed refund' : 'completed refunds' }}
             &middot; Updated {{ summary.generated_at | date: 'shortTime' }}
           </p>
         </article>
@@ -243,7 +243,7 @@
               <span
                 class="rounded-full bg-terracotta px-2.5 py-0.5 text-[11px] font-semibold text-white"
               >
-                Verified &minus; Refunds
+                Verified &minus; Completed refunds
               </span>
             </div>
             <p class="mt-2 font-serif-display text-2xl font-bold tabular-nums text-white">
@@ -251,7 +251,7 @@
             </p>
           </div>
           <p class="mt-3 text-xs text-cream-100/80">
-            {{ summary.verified_payment_count }} payments, {{ summary.refund_count }} refunds
+            {{ summary.verified_payment_count }} payments, {{ summary.refund_count }} completed refunds
             &middot; Updated {{ summary.generated_at | date: 'shortTime' }}
           </p>
         </article>
@@ -308,7 +308,7 @@
       <div class="flex flex-col items-center justify-center gap-2 py-12 text-center">
         <p class="font-serif-display text-lg font-bold text-ink">No revenue in this period</p>
         <p class="max-w-md text-sm text-ink-secondary">
-          No verified payments or approved refunds were recorded during the selected date range.
+          No verified payments or completed refunds were recorded during the selected date range.
         </p>
       </div>
     } @else {
@@ -338,7 +338,7 @@
               Gross: <strong class="tabular-nums text-ink">{{ pt.verified_payments | currencyLkr }}</strong>
             </span>
             <span class="text-ink-secondary">
-              Refunds: <strong class="tabular-nums text-red-700">{{ pt.refunds | currencyLkr }}</strong>
+              Completed refunds: <strong class="tabular-nums text-red-700">{{ pt.refunds | currencyLkr }}</strong>
             </span>
             <span class="text-ink-secondary">
               Net: <strong class="tabular-nums text-terracotta-700">{{ pt.net_revenue | currencyLkr }}</strong>
@@ -397,7 +397,7 @@
                 bar.point.date +
                 ': Gross ' +
                 (bar.point.verified_payments | currencyLkr) +
-                ', Refunds ' +
+                ', Completed refunds ' +
                 (bar.point.refunds | currencyLkr) +
                 ', Net ' +
                 (bar.point.net_revenue | currencyLkr)
@@ -432,7 +432,7 @@
 
               <title>
                 {{ bar.point.date }} — Gross: {{ bar.point.verified_payments | currencyLkr }} |
-                Refunds: {{ bar.point.refunds | currencyLkr }} | Net:
+                Completed refunds: {{ bar.point.refunds | currencyLkr }} | Net:
                 {{ bar.point.net_revenue | currencyLkr }}
               </title>
 
@@ -459,7 +459,7 @@
           <tr>
             <th scope="col">Date</th>
             <th scope="col">Gross Verified Payments</th>
-            <th scope="col">Approved Refunds</th>
+            <th scope="col">Completed Refunds</th>
             <th scope="col">Net Revenue</th>
           </tr>
         </thead>
@@ -488,7 +488,7 @@
           Seller Sales Performance
         </h2>
         <p class="mt-0.5 text-xs text-ink-secondary">
-          Per-seller order volume, gross verified sales, refunds, and net revenue (click any column
+          Per-seller order volume, gross verified sales, completed refunds, and net revenue (click any column
           header to sort)
         </p>
       </div>
@@ -601,7 +601,7 @@
                   (click)="toggleSort('refunds')"
                   class="inline-flex cursor-pointer items-center justify-end gap-1 font-bold uppercase tracking-wider text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 >
-                  <span>Refunds</span>
+                  <span>Completed refunds</span>
                   @if (sortColumn() === 'refunds') {
                     <span aria-hidden="true">{{ sortDirection() === 'asc' ? '↑' : '↓' }}</span>
                   }
@@ -668,7 +668,7 @@
                   class="flex items-center justify-between gap-3 py-1.5 text-sm tabular-nums text-red-700 md:table-cell md:px-4 md:py-3.5 md:text-right"
                 >
                   <span class="text-xs font-semibold uppercase text-ink-secondary md:hidden">
-                    Refunds
+                    Completed refunds
                   </span>
                   <span>{{ seller.refunds | currencyLkr }}</span>
                 </td>
@@ -717,7 +717,7 @@
                 class="flex items-center justify-between py-1 text-sm font-bold tabular-nums text-red-700 md:table-cell md:px-4 md:py-3.5 md:text-right"
               >
                 <span class="text-xs font-semibold uppercase text-ink-secondary md:hidden">
-                  Total refunds
+                  Total completed refunds
                 </span>
                 <span>{{ sellerTotals().refunds | currencyLkr }}</span>
               </td>

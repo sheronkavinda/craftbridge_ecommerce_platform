@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
+import { safePaymentReturnUrl } from '../../../core/auth/payment-return-url';
 
 @Component({
   standalone: true,
@@ -45,7 +46,10 @@ export class LoginComponent implements OnInit {
       .login(value.email.trim(), value.password)
       .pipe(finalize(() => (this.loading = false)))
       .subscribe({
-        next: () => void this.router.navigate(['/']),
+        next: () => {
+          const returnUrl = safePaymentReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+          void (returnUrl ? this.router.navigateByUrl(returnUrl) : this.router.navigate(['/']));
+        },
         error: (err) => (this.error = err.error?.error ?? 'Unable to sign in'),
       });
   }

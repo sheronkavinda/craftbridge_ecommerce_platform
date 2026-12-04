@@ -115,10 +115,9 @@ export const routes: Routes = [
       import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
   },
 
-  // Unknown routes go to Home
   {
-    // TODO(member-01): Guard with the real buyer auth guard once Member 01's login exists.
     path: 'payments',
+    canActivate: [authGuard],
     loadChildren: () =>
       import('./features/payments/payments.routes').then((m) => m.PAYMENTS_ROUTES),
   },
