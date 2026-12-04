@@ -16,9 +16,12 @@ import (
 
 // Handler exposes HTTP endpoints for administrative operations.
 type Handler struct {
-	service *Service
-	orders  AdminOrderReader
+	service   *Service
+	orders    AdminOrderReader
+	moderator ProductModerator
 }
+
+func (h *Handler) SetProductModerator(moderator ProductModerator) { h.moderator = moderator }
 
 type AdminOrderReader interface {
 	ListAdminOrders(context.Context, order.AdminOrderFilter) (*order.AdminOrderPage, error)

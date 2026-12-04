@@ -28,6 +28,10 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./orders/admin-orders.component').then((m) => m.AdminOrdersComponent),
       },
       {
+        path: 'product-moderation',
+        loadComponent: () => import('./product-moderation/product-moderation.component').then((m) => m.ProductModerationComponent),
+      },
+      {
         path: 'seller-approvals',
         loadComponent: () =>
           import('./seller-approvals/seller-approvals.component').then(

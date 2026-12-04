@@ -22,6 +22,7 @@ export class AdminLayoutComponent {
     { label: 'Seller applications', route: '/admin/seller-approvals' },
     { label: 'Users', route: '/admin/users' },
     { label: 'Orders', route: '/admin/orders' },
+    { label: 'Product moderation', route: '/admin/product-moderation' },
     { label: 'Categories', route: '/admin/categories' },
     { label: 'Refunds', route: '/admin/refunds' },
     { label: 'Reports', route: '/admin/reports' },

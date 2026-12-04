@@ -1,4 +1,3 @@
-
 package catalog
 
 import (
@@ -24,7 +23,8 @@ type scanner interface {
 const productFields = `
 	p.id, p.shop_id, p.category_id, p.title,
 	p.description, p.price_cents, p.currency,
-	p.status, p.created_at, p.updated_at
+	p.status, p.created_at, p.updated_at,
+	p.submitted_at, p.reviewed_at, COALESCE(p.rejection_reason, '')
 `
 
 const productViewFields = productFields + `,
@@ -47,6 +47,7 @@ func scanProduct(row scanner) (*Product, error) {
 		&p.ID, &p.ShopID, &p.CategoryID,
 		&p.Title, &p.Description, &p.PriceCents,
 		&p.Currency, &p.Status, &p.CreatedAt, &p.UpdatedAt,
+		&p.SubmittedAt, &p.ReviewedAt, &p.RejectionReason,
 	)
 
 	if err != nil {
@@ -63,6 +64,7 @@ func scanProductView(row scanner) (*ProductView, error) {
 		&v.ID, &v.ShopID, &v.CategoryID,
 		&v.Title, &v.Description, &v.PriceCents,
 		&v.Currency, &v.Status, &v.CreatedAt, &v.UpdatedAt,
+		&v.SubmittedAt, &v.ReviewedAt, &v.RejectionReason,
 		&v.ShopName, &v.CategoryName,
 		&v.AvailableQty, &v.ReservedQty,
 	)
@@ -242,17 +244,20 @@ func (r *Repository) UpdateProduct(
 			title = COALESCE($4::text, p.title),
 			description = COALESCE($5::text, p.description),
 			price_cents = COALESCE($6::bigint, p.price_cents),
-			status = COALESCE($7::text, p.status),
 			updated_at = NOW()
 		FROM shops AS s
 		WHERE p.id = $1
 		  AND p.shop_id = s.id
 		  AND s.owner_user_id = $2
 		  AND s.status = 'active'
-		  AND p.status <> 'archived'
+		  AND p.status IN ('draft', 'rejected')
+		  AND (p.status = 'draft' OR
+		       (p.category_id, p.title, p.description, p.price_cents) IS DISTINCT FROM
+		       (COALESCE($3::bigint, p.category_id), COALESCE($4::text, p.title),
+		        COALESCE($5::text, p.description), COALESCE($6::bigint, p.price_cents)))
 		RETURNING ` + productFields
 
-	return scanProduct(r.db.QueryRow(
+	p, err := scanProduct(r.db.QueryRow(
 		ctx,
 		query,
 		productID,
@@ -261,8 +266,13 @@ func (r *Repository) UpdateProduct(
 		req.Title,
 		req.Description,
 		req.PriceCents,
-		req.Status,
 	))
+	if errors.Is(err, pgx.ErrNoRows) {
+		if _, lookupErr := r.GetMyProduct(ctx, userID, productID); lookupErr == nil {
+			return nil, ErrInvalidTransition
+		}
+	}
+	return p, err
 }
 
 // Archive instead of permanently deleting product records.

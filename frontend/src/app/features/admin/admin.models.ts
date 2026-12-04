@@ -21,6 +21,27 @@ export interface AdminOrderPage {
   offset: number;
 }
 
+export interface PendingProduct {
+  id: number;
+  title: string;
+  description: string;
+  status: string;
+  shop_name: string;
+  category_name: string;
+  price_cents: number;
+  currency: string;
+  image_url: string;
+  submitted_at: string;
+  available_qty: number;
+}
+
+export interface PendingProductPage {
+  items: PendingProduct[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface UserSummary {
   id: string;
   name: string;

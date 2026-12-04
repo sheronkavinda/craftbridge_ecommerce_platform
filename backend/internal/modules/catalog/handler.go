@@ -1,4 +1,3 @@
-
 package catalog
 
 import (
@@ -63,6 +62,8 @@ func catalogError(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, gin.H{
 			"error": "Product not found",
 		})
+	case errors.Is(err, ErrInvalidTransition):
+		c.JSON(http.StatusConflict, gin.H{"error": "Product status changed or transition is not allowed"})
 
 	default:
 		log.Printf("Catalog error: %v", err)
@@ -217,6 +218,26 @@ func (h *Handler) UpdateProduct(c *gin.Context) {
 		"message": "Product updated",
 		"product": product,
 	})
+}
+
+// POST /api/v1/seller/products/:id/submit
+func (h *Handler) SubmitProduct(c *gin.Context) {
+	userID, ok := catalogUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
+		return
+	}
+	productID, valid := parseProductID(c)
+	if !valid {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid product ID"})
+		return
+	}
+	product, err := h.service.SubmitProduct(c.Request.Context(), userID, productID)
+	if err != nil {
+		catalogError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"product": product})
 }
 
 // DELETE /api/v1/seller/products/:id

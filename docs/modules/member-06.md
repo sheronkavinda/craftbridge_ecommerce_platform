@@ -10,6 +10,8 @@ All paths below start with `/api/v1`. `RequireAdminRole()` protects the admin, r
 | --- | --- | --- |
 | GET | `/admin/dashboard` | Counts, revenue summary, recent audit activity |
 | GET | `/admin/orders` | Read-only parent order list with filtered pagination |
+| GET | `/admin/products/pending` | Pending product moderation queue, `limit` 1–100 (default 20), `offset` non-negative |
+| POST | `/admin/products/:id/decision` | Approve, reject with reason, or archive an eligible listing |
 | GET | `/admin/users` | List and filter users |
 | PATCH, PUT | `/admin/users/:id/status`, `/admin/users/:id/roles` | Change user status or role |
 | GET | `/admin/sellers`, `/admin/sellers/applications` | List seller applications |
@@ -28,7 +30,13 @@ All paths below start with `/api/v1`. `RequireAdminRole()` protects the admin, r
 | POST | `/audit/logs` | Create an entry with actor and request ID bound to the verified admin context |
 | POST | `/admin/payments/reconcile` | M05 payment reconciliation, admin only |
 
-M02 also exposes `POST /admin/seller-applications/:id/decision`. The Angular seller approval action uses that route for approve and reject. Product/review moderation routes are still absent.
+M02 also exposes `POST /admin/seller-applications/:id/decision`. The Angular seller approval action uses that route for approve and reject. Review moderation and Reported Products remain out of scope.
+
+### Product submission and moderation
+
+Migration `052_product_moderation.up.sql` adds `pending_review` and `rejected`, submission and review timestamps, and a rejection reason. Existing `published` rows remain published and visible. Sellers create drafts, edit drafts or rejected listings, and submit through `POST /seller/products/:id/submit`. A rejected listing must have an actual detail revision before resubmission. Seller PATCH cannot change status or edit pending and published content. Images can be changed only while draft or rejected. The seller detail view shows review status and rejection reason.
+
+The admin page `/admin/product-moderation` lists pending products with shop, category, submission time, and preview. The queue returns `{data:{items,total,limit,offset}}` in stable `submitted_at DESC, id DESC` order. `POST /admin/products/:id/decision` accepts `{decision:"approve"|"reject"|"archive",reason?:string}`. Reject requires a 3–1000 character reason. Approve and reject require `pending_review`; archive accepts `pending_review` or `published`. Repeated or stale decisions return 409. The M02 catalog service and repository own these transitions. Each successful submission or admin decision writes `PRODUCT_SUBMITTED`, `PRODUCT_APPROVED`, `PRODUCT_REJECTED`, or `PRODUCT_ARCHIVED` in the existing `audit_logs` table in the same transaction as the status change. Rejected retries write no second success record. Public browse, search, detail, and images continue to require `published`.
 
 ### Admin Orders list
 
@@ -48,6 +56,6 @@ From `backend`, run `go build ./...`, `go vet ./...`, and `go test ./...`. From 
 
 ## Remaining work
 
-- Add Admin Order detail and product/review moderation after their owning modules define the APIs.
+- Add Admin Order detail, Reported Products, and review moderation in later PRs.
 - Make audit writes reliable and cover seller, catalog, and fulfilment mutations.
 - Add admin E2E coverage, CI, Docker, a complete OpenAPI description, and an admin seed if the team requires one. The older `06_admin_reporting_audit.md` refers to a seed file that is not present.

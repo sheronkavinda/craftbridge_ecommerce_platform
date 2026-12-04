@@ -1,4 +1,3 @@
-
 package catalog
 
 import (
@@ -23,7 +22,7 @@ func NewImageHandler(
 	store ImageStore,
 ) *ImageHandler {
 	return &ImageHandler{
-		repo: repo,
+		repo:  repo,
 		store: store,
 	}
 }
@@ -139,7 +138,7 @@ func (h *ImageHandler) UploadProductImage(c *gin.Context) {
 		WHERE p.id = $1
 		  AND s.owner_user_id = $2
 		  AND s.status = 'active'
-		  AND p.status <> 'archived'
+		  AND p.status IN ('draft', 'rejected')
 	`, productID, userID).Scan(&ownedID)
 
 	if err != nil {
@@ -182,7 +181,7 @@ func (h *ImageHandler) UploadProductImage(c *gin.Context) {
 
 	c.JSON(http.StatusCreated, gin.H{
 		"message": "Product image uploaded",
-		"image": image,
+		"image":   image,
 	})
 }
 
