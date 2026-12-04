@@ -1,88 +1,103 @@
 <app-header />
-<main>
-  <nav aria-label="Seller navigation">
-    <strong>Seller dashboard</strong>
-    <a routerLink="/seller/application">Seller application</a>
-    <a routerLink="/seller/orders">Fulfillment orders</a>
-  </nav>
-  @if (error()) { <p role="alert">{{ error() }}</p> }
-  @if (message()) { <p role="status">{{ message() }}</p> }
-  @if (busy()) { <p role="status">Working…</p> }
+<main class="workspace">
+  <header class="page-head flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div><p class="eyebrow">Seller workspace</p><h1>Manage your shop</h1></div>
+    <nav class="actions flex flex-wrap items-center gap-2" aria-label="Seller navigation">
+      <a class="btn secondary" routerLink="/seller/application">Seller application</a>
+      <a class="btn secondary" routerLink="/seller/orders">Fulfillment orders</a>
+      @if (dash()) { <a class="btn primary" routerLink="/seller/products/new"><span aria-hidden="true">+</span> Create product</a> }
+    </nav>
+  </header>
   @if (dash(); as d) {
-    <header class="mast">
-      <div class="identity">
-        @if (d.shop.profile_image_url) {
-          <img class="avatar" [src]="api.media(d.shop.profile_image_url)" alt="" />
-        }
-        <h1>{{ d.shop.name }}</h1>
-        <a class="public" [routerLink]="['/artisans', d.shop.slug]">View public shop <span aria-hidden="true">↗</span></a>
-      </div>
-      <img class="banner" [src]="d.shop.banner_image_url ? api.media(d.shop.banner_image_url) : '/images/hero-craftbridge.jpg'" alt="" />
-    </header>
-    <dl class="numbers">
-      <div><dt>Products</dt><dd>{{ d.total_products }}</dd></div>
-      <div><dt>Available units</dt><dd>{{ d.available_units }}</dd></div>
-      <div><dt>Published</dt><dd>{{ d.published_products }}</dd></div>
-      <div><dt>Drafts</dt><dd>{{ d.draft_products }}</dd></div>
-      <div><dt>Archived</dt><dd>{{ d.archived_products }}</dd></div>
-      <div><dt>Low stock products</dt><dd>{{ d.low_stock_products }}</dd></div>
-    </dl>
-    <section class="catalog">
-      <header><h2>Products</h2><a class="action" routerLink="/seller/products/new"><span aria-hidden="true">＋</span> Create product</a></header>
-      @for (p of products(); track p.id) {
-        <article>
-          @defer (on viewport) {
-            <seller-thumbnail [productId]="p.id" />
-          } @placeholder { <span class="placeholder"></span> }
-          <div class="product"><a [routerLink]="['/seller/products', p.id]">{{ p.title }}</a>
-            <small>{{ p.currency }} {{ p.price_cents / 100 | number: '1.2-2' }}</small>
+    <section class="shop-hero relative isolate overflow-hidden rounded-[22px] bg-[#14213A] text-white min-h-[220px] flex items-center" aria-label="Your storefront">
+      <img class="hero-image absolute inset-0 w-full h-full -z-10 object-cover" [src]="d.shop.banner_image_url ? api.media(d.shop.banner_image_url) : '/images/hero-craftbridge.jpg'" alt="" />
+      <div class="hero-shade absolute inset-0 -z-10"></div>
+      <div class="hero-content flex justify-between items-start gap-6 w-full">
+        <div class="identity flex items-center gap-5 min-w-0">
+          @if (d.shop.profile_image_url) { <img class="avatar object-cover rounded-[18px] border-2 border-white shrink-0" [src]="api.media(d.shop.profile_image_url)" alt="" /> }
+          @else { <span class="avatar object-cover rounded-[18px] border-2 border-white shrink-0 initials grid place-items-center bg-[#EDE5D8] text-[#14213A]">{{ d.shop.name.charAt(0) }}</span> }
+          <div class="identity-copy min-w-0"><p class="eyebrow">Your storefront</p><h2>{{ d.shop.name }}</h2><p class="hero-description">{{ d.shop.description || 'Add a description to introduce your shop.' }}</p>
+            <div class="hero-meta flex flex-wrap gap-2"><span>{{ d.total_products }} products</span><span>{{ d.available_units }} units available</span></div>
           </div>
-          <span class="pill" [class.live]="p.status === 'published'">{{ p.status }}</span>
-          <span class="qty">{{ p.available_qty }} available
-            @if (p.status === 'published' && p.available_qty <= 5) { <small>Low stock</small> }
-          </span>
-        </article>
-      } @empty { <p>Your shop has no products yet.</p> }
+        </div>
+        <div class="actions flex flex-wrap items-center gap-2 hero-actions">
+          <a class="btn glass" [routerLink]="['/artisans', d.shop.slug]">View public shop <span aria-hidden="true">↗</span></a>
+          <button class="btn light" type="button" (click)="jumpToSettings()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L20 7a2.8 2.8 0 0 0-4-4L4 15Z"/></svg> Edit shop profile</button>
+        </div>
+      </div>
     </section>
-    <details>
-      <summary>Shop profile</summary>
-      <div class="settings"><form #profile="ngForm" (ngSubmit)="save()">
-        <fieldset [disabled]="busy()">
-          <label
-            >Shop name<input name="name" required minlength="3" maxlength="120" [(ngModel)]="name"
-          /></label>
-          <label
-            >Description<textarea
-              name="description"
-              maxlength="2000"
-              [(ngModel)]="description"
-            ></textarea>
-          </label>
-          <label
-            >Contact email<input
-              name="email"
-              type="email"
-              email
-              maxlength="255"
-              [(ngModel)]="email"
-          /></label>
-          <button [disabled]="profile.invalid">Save shop profile</button>
-        </fieldset>
-      </form>
-      @for (kind of ['profile', 'banner']; track kind) {
-        @if (kind === 'profile' ? d.shop.profile_image_url : d.shop.banner_image_url; as path) {
-          <img [src]="api.media(path)" [alt]="kind + ' image'" />
-        }
-        <label
-          >Upload {{ kind }} image<input
-            #file
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            [disabled]="busy()"
-            (change)="upload(kind === 'profile' ? 'profile' : 'banner', file)"
-        /></label>
-      }
-</div>
-    </details>
-  } @else if (!busy()) { <button (click)="load()">Retry</button> }
+    <section class="stats" aria-label="Shop overview">
+      <button class="stat min-w-0 text-left rounded-2xl border border-[#e5ded3] bg-[#fffdf9] px-4 py-4 total" type="button" (click)="filterCatalog('all')" title="Show all products"><span>Total products</span><strong>{{ d.total_products }}</strong></button>
+      <div class="stat min-w-0 text-left rounded-2xl border border-[#e5ded3] bg-[#fffdf9] px-4 py-4"><span>Available units</span><strong>{{ d.available_units }}</strong></div>
+      <button class="stat min-w-0 text-left rounded-2xl border border-[#e5ded3] bg-[#fffdf9] px-4 py-4" type="button" (click)="filterCatalog('published')" title="Show published products"><span>Published</span><strong>{{ d.published_products }}</strong></button>
+      <button class="stat min-w-0 text-left rounded-2xl border border-[#e5ded3] bg-[#fffdf9] px-4 py-4" type="button" (click)="filterCatalog('draft')" title="Show draft products"><span>Drafts</span><strong>{{ d.draft_products }}</strong></button>
+      <button class="stat min-w-0 text-left rounded-2xl border border-[#e5ded3] bg-[#fffdf9] px-4 py-4" type="button" (click)="filterCatalog('archived')" title="Show archived products"><span>Archived</span><strong>{{ d.archived_products }}</strong></button>
+      <button class="stat min-w-0 text-left rounded-2xl border border-[#e5ded3] bg-[#fffdf9] px-4 py-4" [class.attention]="d.low_stock_products > 0" type="button" (click)="filterCatalog('low-stock')" title="Show low-stock products"><span>Low stock @if (d.low_stock_products > 0) { <i aria-hidden="true"></i> }</span><strong>{{ d.low_stock_products }}</strong></button>
+    </section>
+    <div class="workspace-grid">
+      <section class="panel min-w-0 bg-[#fffdf9] border border-[#e5ded3] rounded-[22px] catalog" aria-labelledby="catalog-title">
+        <header class="panel-head mb-5"><p class="eyebrow">Your catalog</p><h2 id="catalog-title" tabindex="-1">Products</h2><p class="muted">Manage your products, images and inventory.</p></header>
+        <div class="toolbar">
+          <div class="chips" role="group" aria-label="Filter products by status">
+            @for (option of filters; track option.value) { <button type="button" [class.active]="filter() === option.value" [attr.aria-pressed]="filter() === option.value" (click)="setFilter(option.value)">{{ option.value === 'all' ? 'All' : option.label }} ({{ filterCounts()[option.value] }})</button> }
+          </div>
+          <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input aria-label="Search products" placeholder="Search catalog..." [ngModel]="search()" (ngModelChange)="setSearch($event)" />@if (search()) { <button type="button" class="clear-search" aria-label="Clear search" (click)="setSearch('')">×</button> }</label>
+        </div>
+        <div class="list" aria-label="Products">
+          @for (p of visible(); track p.id) {
+            <article class="product-row grid items-center gap-3 border-b border-[#eae4db] py-[13px] px-2">
+              <div class="product-info flex items-center gap-3 min-w-0"><seller-thumbnail [productId]="p.id" /><div><a class="product-name block font-semibold break-words" [routerLink]="['/seller/products', p.id]">{{ p.title }}</a><div class="product-meta flex items-center gap-x-1.5 flex-wrap text-xs mt-1"><strong>{{ p.currency }} {{ p.price_cents / 100 | number:'1.2-2' }}</strong>@if (categoryNames()[p.category_id]; as category) { <span>· {{ category }}</span> }</div></div></div>
+              <span class="pill inline-flex items-center gap-1 rounded-full text-[11px] font-semibold capitalize whitespace-nowrap" [class.live]="p.status === 'published'" [class.draft]="p.status === 'draft'"><i aria-hidden="true"></i>{{ p.status }}</span>
+              <div class="stock">{{ p.available_qty }} available @if (p.status === 'published' && p.available_qty <= 5) { <small class="low">Low stock</small> }</div>
+              <a class="btn secondary edit" [routerLink]="['/seller/products', p.id]" [attr.aria-label]="'Edit ' + p.title">Edit <span aria-hidden="true">→</span></a>
+            </article>
+          } @empty {
+            <div class="empty text-center py-9 px-3"><h3>{{ products().length ? 'No matching products' : 'Your catalog is empty' }}</h3><p>{{ products().length ? 'Try another search or clear your filters.' : 'Create your first product to get started.' }}</p>@if (products().length) { <button type="button" class="btn secondary" (click)="clearFilters()">Clear filters</button> } @else { <a class="btn primary" routerLink="/seller/products/new">Create product</a> }</div>
+          }
+        </div>
+        <footer class="catalog-footer flex flex-wrap justify-between items-center gap-3 pt-4 mt-2 text-xs"><p role="status">Showing {{ firstResult() }}–{{ lastResult() }} of {{ filtered().length }} products</p>
+          @if (totalPages() > 1) { <nav class="pagination flex items-center gap-2" aria-label="Product pagination"><button class="btn secondary" type="button" [disabled]="page() === 1" (click)="goToPage(page() - 1)">‹ Prev</button><span>{{ page() }} / {{ totalPages() }}</span><button class="btn secondary" type="button" [disabled]="page() === totalPages()" (click)="goToPage(page() + 1)">Next ›</button></nav> }
+        </footer>
+      </section>
+      <aside class="sidebar grid gap-5 min-w-0" aria-label="Shop settings">
+        <section class="panel min-w-0 bg-[#fffdf9] border border-[#e5ded3] rounded-[22px] settings" id="shop-settings" tabindex="-1" aria-labelledby="details-title">
+          <header class="panel-head mb-5"><p class="eyebrow">Shop profile</p><h2 id="details-title">Store details</h2></header>
+          <form #profile="ngForm" (ngSubmit)="save()">
+            <fieldset [disabled]="busy()">
+              <label class="field block text-[13px] font-semibold mb-[15px]">Shop name <span class="muted">*</span><input name="name" required minlength="3" maxlength="120" [(ngModel)]="name" #shopName="ngModel" />@if (shopName.invalid && shopName.touched) { <small class="low">Enter at least 3 characters.</small> }</label>
+              <label class="field block text-[13px] font-semibold mb-[15px]">Description<textarea name="description" rows="4" maxlength="2000" [(ngModel)]="description"></textarea></label>
+              <label class="field block text-[13px] font-semibold mb-[15px]">Contact email<input name="email" type="email" email maxlength="255" [(ngModel)]="email" #contact="ngModel" />@if (contact.invalid && contact.touched) { <small class="low">Enter a valid email address.</small> }</label>
+              @if (hasChanges()) { <p class="unsaved text-xs mb-2">Unsaved changes</p> }
+              <button class="btn primary full w-full" type="submit" [disabled]="profile.invalid || !hasChanges() || busy()">{{ saving() ? 'Saving…' : 'Save shop profile' }}</button>
+              @if (hasChanges()) { <button class="text-btn full w-full" type="button" [disabled]="busy()" (click)="resetProfile()">Discard changes</button> }
+            </fieldset>
+          </form>
+          @if (error()) { <p class="notice mt-3 border border-[#e5ded3] rounded-xl p-3 text-[13px] bg-[#ede5d8] danger" role="alert">{{ error() }}</p> }
+          @if (message()) { <p class="notice mt-3 border border-[#e5ded3] rounded-xl p-3 text-[13px] bg-[#ede5d8] success" role="status">{{ message() }}</p> }
+        </section>
+        <section class="panel min-w-0 bg-[#fffdf9] border border-[#e5ded3] rounded-[22px] branding" aria-labelledby="images-title">
+          <header class="panel-head mb-5"><p class="eyebrow">Branding</p><h2 id="images-title">Shop images</h2><p class="muted">Choose a new image, check its preview, then upload to your storefront.</p></header>
+          @for (kind of imageKinds; track kind) {
+            <section class="image-card min-w-0 rounded-2xl bg-[#f7f3ed] border border-[#eee7de] p-3.5 mt-3" [class.profile-card]="kind === 'profile'">
+              <div class="image-layout flex flex-col gap-3">
+                <div class="preview grid place-items-center w-full overflow-hidden rounded-xl bg-[#ede5d8] text-[#a34627]" [class.square]="kind === 'profile'">
+                  @if (imagePreview(kind); as url) { <img [src]="url" [alt]="kind + ' image preview'" /> }
+                  @else { <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5" aria-label="No image"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="2"/><path d="m3 17 5-5 4 4 4-6 5 5"/></svg> }
+                </div>
+                <div class="image-copy min-w-0"><h3>{{ kind === 'profile' ? 'Profile image' : 'Banner image' }}</h3><p class="muted">{{ kind === 'profile' ? 'Square image (1:1)' : 'Wide cover for your storefront' }}<br />JPG, PNG or WebP · Max 3 MB</p>
+                  <input #file type="file" hidden accept="image/jpeg,image/png,image/webp" [disabled]="busy()" (change)="selectImage(kind, file)" />
+                  <button type="button" class="btn navy upload" [disabled]="busy()" (click)="file.click()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>{{ pending()[kind] ? 'Choose another' : 'Choose ' + kind + ' image' }}</button>
+                </div>
+              </div>
+              @if (pending()[kind]; as selected) { <p class="filename text-xs break-words mt-3 mb-2"><strong>Not uploaded:</strong> {{ selected.file.name }}</p><div class="actions flex flex-wrap items-center gap-2"><button type="button" class="btn primary" [disabled]="busy()" (click)="uploadImage(kind)">{{ uploading() === kind ? 'Uploading…' : 'Upload ' + kind }}</button><button type="button" class="btn secondary" [disabled]="busy()" (click)="cancelImage(kind)">Cancel</button></div> }
+              @if (imageError()[kind]) { <p class="notice mt-3 border border-[#e5ded3] rounded-xl p-3 text-[13px] bg-[#ede5d8] danger" role="alert">{{ imageError()[kind] }}</p> }
+              @if (imageMessage()[kind]) { <p class="notice mt-3 border border-[#e5ded3] rounded-xl p-3 text-[13px] bg-[#ede5d8] success" role="status">{{ imageMessage()[kind] }}</p> }
+            </section>
+          }
+        </section>
+        <section class="tip"><p class="eyebrow">Quick tip</p><h2>Make your shop stand out.</h2><p class="muted">A clear profile image, a warm banner and a helpful description make it easier for customers to discover your work.</p><a class="text-link" [routerLink]="['/artisans', d.shop.slug]">Preview storefront →</a></section>
+      </aside>
+    </div>
+  } @else if (busy()) { <p class="notice mt-3 border border-[#e5ded3] rounded-xl p-3 text-[13px] bg-[#ede5d8]" role="status">Loading your shop…</p> }
+  @else { <section class="panel min-w-0 bg-[#fffdf9] border border-[#e5ded3] rounded-[22px] empty text-center py-9 px-3"><h2>Unable to load your shop</h2><p role="alert">{{ error() || 'Shop information is unavailable.' }}</p><div class="actions flex flex-wrap items-center gap-2 justify-center"><button type="button" class="btn primary" (click)="load()">Try again</button><a class="btn secondary" routerLink="/seller/application">Check seller application</a></div></section> }
 </main>
