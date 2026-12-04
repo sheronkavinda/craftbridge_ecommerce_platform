@@ -91,6 +91,10 @@ describe('AdminDashboardComponent', () => {
     expect(compiled.textContent).toContain('LKR 29,200.00');
     expect(compiled.textContent).toContain('LKR 28,700.00');
     expect(compiled.textContent).toContain('LKR 3,900.00');
+    expect(compiled.textContent).toContain('Completed refunds');
+    expect(compiled.textContent).toMatch(/1\s+completed refund/);
+    expect(compiled.textContent).toContain('Pending refunds');
+    expect(compiled.textContent).toContain('status set to SUSPENDED');
     expect(compiled.textContent).toContain('Users by role');
     expect(compiled.textContent).toContain('Categories');
     expect(compiled.textContent).toContain('User status update');

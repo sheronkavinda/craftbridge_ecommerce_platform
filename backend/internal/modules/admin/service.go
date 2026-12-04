@@ -2,8 +2,6 @@ package admin
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -25,11 +23,11 @@ type RepositoryStore interface {
 	UpdateUserStatus(ctx context.Context, userID, status string) (*UserSummary, error)
 	UpdateUserRole(ctx context.Context, userID, role string) (*UserSummary, error)
 	ListSellerApplications(ctx context.Context, status string, limit, offset int) ([]SellerApplication, error)
-	UpdateSellerStatus(ctx context.Context, sellerID, status, notes string) (*SellerApplication, error)
+	UpdateSellerStatus(ctx context.Context, sellerID, status, notes, actorID string) (*SellerApplication, error)
 	ListRefunds(ctx context.Context, status string, limit, offset int) ([]RefundRecord, error)
 	UpdateRefundStatus(ctx context.Context, refundID, status, reason string) (*RefundRecord, error)
 	ListCategories(ctx context.Context) ([]Category, error)
-	CreateCategory(ctx context.Context, categoryID, name, slug, description string, isActive bool) (*Category, error)
+	CreateCategory(ctx context.Context, name, slug, description string, isActive bool) (*Category, error)
 	UpdateCategory(ctx context.Context, categoryID, name, slug, description string, isActive bool) (*Category, error)
 	DeleteCategory(ctx context.Context, categoryID string) error
 	GetDashboardCounts(ctx context.Context) (*DashboardCounts, error)
@@ -96,9 +94,9 @@ func (s *Service) UpdateUserStatus(ctx context.Context, actorID, actorName, requ
 
 	normalizedStatus := strings.ToUpper(strings.TrimSpace(input.Status))
 	switch normalizedStatus {
-	case "ACTIVE", "SUSPENDED", "BANNED":
+	case "ACTIVE", "DISABLED":
 	default:
-		return nil, fmt.Errorf("%w: status must be ACTIVE, SUSPENDED, or BANNED", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: status must be ACTIVE or DISABLED", ErrInvalidInput)
 	}
 
 	rawReason := truncateRunes(input.Reason, 512)
@@ -118,7 +116,6 @@ func (s *Service) UpdateUserStatus(ctx context.Context, actorID, actorName, requ
 }
 
 // UpdateUserRole validates inputs, prevents self-role changes and removal of the last ADMIN, updates the user's role, and writes an immutable audit log.
-// NOTE: Per the project plan, roles are owned by the identity module and this should call that module's service once it exists.
 func (s *Service) UpdateUserRole(ctx context.Context, actorID, actorName, requestID, userID string, input UpdateUserRoleInput) (*UserSummary, error) {
 	ctx = WithRequestID(ctx, requestID)
 	if err := validateResourceID(userID); err != nil {
@@ -213,13 +210,20 @@ func (s *Service) UpdateSellerStatus(ctx context.Context, actorID, actorName, re
 
 	normalizedStatus := strings.ToUpper(strings.TrimSpace(input.Status))
 	switch normalizedStatus {
-	case "PENDING", "APPROVED", "REJECTED", "SUSPENDED":
+	case "APPROVED", "REJECTED":
+	case "SUSPENDED":
+		err := fmt.Errorf("%w: shop suspension requires a separate workflow", ErrInvalidInput)
+		s.recordAudit(ctx, actorID, actorName, "SELLER_STATUS_UPDATE", "seller:"+sellerID, "FAILURE", requestID, err.Error())
+		return nil, err
 	default:
-		return nil, fmt.Errorf("%w: status must be PENDING, APPROVED, REJECTED, or SUSPENDED", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: status must be APPROVED or REJECTED", ErrInvalidInput)
 	}
 
 	cleanNotes := sanitizeInput(input.Notes, 512)
-	seller, err := s.repo.UpdateSellerStatus(ctx, sellerID, normalizedStatus, cleanNotes)
+	if normalizedStatus == "REJECTED" && len([]rune(cleanNotes)) < 3 {
+		return nil, fmt.Errorf("%w: rejection reason must contain at least 3 characters", ErrInvalidInput)
+	}
+	seller, err := s.repo.UpdateSellerStatus(ctx, sellerID, normalizedStatus, cleanNotes, actorID)
 	if err != nil {
 		s.recordAudit(ctx, actorID, actorName, "SELLER_STATUS_UPDATE", "seller:"+sellerID, "FAILURE", requestID, err.Error())
 		return nil, err
@@ -282,10 +286,10 @@ func (s *Service) ListCategories(ctx context.Context) ([]Category, error) {
 	return s.repo.ListCategories(ctx)
 }
 
-// CreateCategory sanitizes inputs, generates a unique category ID, creates the category, and records an immutable audit log entry.
+// CreateCategory sanitizes inputs, lets PostgreSQL generate the ID, and records an audit entry.
 func (s *Service) CreateCategory(ctx context.Context, actorID, actorName, requestID string, input CategoryInput) (*Category, error) {
 	ctx = WithRequestID(ctx, requestID)
-	name := sanitizeInput(input.Name, 120)
+	name := sanitizeInput(input.Name, 100)
 	if name == "" {
 		return nil, fmt.Errorf("%w: category name is required", ErrInvalidInput)
 	}
@@ -304,8 +308,7 @@ func (s *Service) CreateCategory(ctx context.Context, actorID, actorName, reques
 		isActive = *input.IsActive
 	}
 
-	categoryID := generateCategoryID()
-	category, err := s.repo.CreateCategory(ctx, categoryID, name, slug, description, isActive)
+	category, err := s.repo.CreateCategory(ctx, name, slug, description, isActive)
 	if err != nil {
 		s.recordAudit(ctx, actorID, actorName, "CATEGORY_CREATE", "category:"+slug, "FAILURE", requestID, err.Error())
 		return nil, err
@@ -322,7 +325,7 @@ func (s *Service) UpdateCategory(ctx context.Context, actorID, actorName, reques
 		return nil, err
 	}
 
-	name := sanitizeInput(input.Name, 120)
+	name := sanitizeInput(input.Name, 100)
 	if name == "" {
 		return nil, fmt.Errorf("%w: category name is required", ErrInvalidInput)
 	}
@@ -380,14 +383,6 @@ func (s *Service) recordAudit(ctx context.Context, actorID, actorName, action, t
 		RequestID: requestID,
 		Details:   details,
 	})
-}
-
-func generateCategoryID() string {
-	b := make([]byte, 6)
-	if _, err := rand.Read(b); err != nil {
-		return fmt.Sprintf("cat-%d", time.Now().UnixNano())
-	}
-	return "cat-" + hex.EncodeToString(b)
 }
 
 func validateResourceID(id string) error {
@@ -495,5 +490,9 @@ func slugify(value string) string {
 			prevHyphen = true
 		}
 	}
-	return strings.Trim(b.String(), "-")
+	slug := strings.Trim(b.String(), "-")
+	if len(slug) > 120 {
+		slug = strings.Trim(slug[:120], "-")
+	}
+	return slug
 }

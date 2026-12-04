@@ -103,7 +103,7 @@ func TestHandler_ErrorMappingsAndSuccessEnvelopes(t *testing.T) {
 	t.Run("ErrCategorySlugExists maps to 409 Conflict with exact message", func(t *testing.T) {
 		t.Parallel()
 		repo := &fakeAdminRepo{
-			createCategoryFn: func(_ context.Context, _, _, _, _ string, _ bool) (*Category, error) {
+			createCategoryFn: func(_ context.Context, _, _, _ string, _ bool) (*Category, error) {
 				return nil, ErrCategorySlugExists
 			},
 		}
