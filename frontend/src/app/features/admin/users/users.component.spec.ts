@@ -31,7 +31,7 @@ describe('UsersComponent', () => {
       name: 'Ruwan Fernando',
       email: 'ruwan@craftbridge.test',
       role: 'BUYER',
-      status: 'SUSPENDED',
+      status: 'DISABLED',
       created_at: '2026-11-03T10:00:00Z',
     },
   ];
@@ -44,7 +44,7 @@ describe('UsersComponent', () => {
     ]);
     adminServiceSpy.listUsers.and.returnValue(of(mockUsers));
     adminServiceSpy.updateUserStatus.and.returnValue(
-      of({ ...mockUsers[1], status: 'SUSPENDED' }),
+      of({ ...mockUsers[1], status: 'DISABLED' }),
     );
     adminServiceSpy.updateUserRole.and.returnValue(
       of({ ...mockUsers[1], role: 'SELLER' }),
@@ -125,21 +125,28 @@ describe('UsersComponent', () => {
     fixture.detectChanges();
 
     const dialog = (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
-    expect(dialog?.textContent).toContain('Suspend Nimal Perera?');
+    expect(dialog?.textContent).toContain('Disable Nimal Perera?');
     expect(adminServiceSpy.updateUserStatus).not.toHaveBeenCalled();
 
     component.confirmSuspend();
     expect(adminServiceSpy.updateUserStatus).toHaveBeenCalledWith('buyer-001', {
-      status: 'SUSPENDED',
+      status: 'DISABLED',
     });
   });
 
-  it('should protect ADMIN users from being suspended and prevent self-role changes', () => {
+  it('should protect the current admin from status and role changes', () => {
     expect(component.isProtectedUser(mockUsers[0])).toBeTrue();
     component.requestSuspend(mockUsers[0]);
     expect(component.pendingSuspendUser()).toBeNull();
 
     component.requestRoleChange(mockUsers[0], 'BUYER');
     expect(component.pendingRoleChange()).toBeNull();
+  });
+
+  it('allows changing another admin, subject to the backend last-admin guard', () => {
+    const otherAdmin = { ...mockUsers[0], id: 'admin-002' };
+    expect(component.isProtectedUser(otherAdmin)).toBeFalse();
+    component.requestSuspend(otherAdmin);
+    expect(component.pendingSuspendUser()?.id).toBe('admin-002');
   });
 });

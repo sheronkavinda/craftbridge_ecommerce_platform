@@ -135,15 +135,12 @@ export class UsersComponent implements OnInit {
   }
 
   isProtectedUser(user: UserSummary): boolean {
-    if (user.role.trim().toUpperCase() === 'ADMIN') {
-      return true;
-    }
     return this.isSelfUser(user);
   }
 
   isSuspended(user: UserSummary): boolean {
     const status = user.status.trim().toUpperCase();
-    return status === 'SUSPENDED' || status === 'BANNED';
+    return status === 'DISABLED';
   }
 
   onUserRoleSelectChange(
@@ -253,7 +250,7 @@ export class UsersComponent implements OnInit {
 
     this.adminService
       .updateUserStatus(target.id, {
-        status: 'SUSPENDED',
+        status: 'DISABLED',
         ...(reason ? { reason } : {}),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -264,13 +261,13 @@ export class UsersComponent implements OnInit {
           this.pendingSuspendUser.set(null);
           this.suspendReason.set('');
           this.restoreTriggerFocus();
-          this.successMessage.set(`User "${updated.name}" has been suspended.`);
+          this.successMessage.set(`User "${updated.name}" has been disabled.`);
         },
         error: (err: unknown) => {
           this.updatingUserId.set(null);
           this.pendingSuspendUser.set(null);
           this.restoreTriggerFocus();
-          this.actionError.set(this.extractErrorMessage(err, 'Failed to suspend user.'));
+          this.actionError.set(this.extractErrorMessage(err, 'Failed to disable user.'));
         },
       });
   }

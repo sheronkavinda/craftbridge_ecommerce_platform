@@ -51,7 +51,7 @@ export class CategoriesComponent implements OnInit {
   slugManuallyEdited = false;
 
   readonly categoryForm = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
+    name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
     slug: [
       '',
       [

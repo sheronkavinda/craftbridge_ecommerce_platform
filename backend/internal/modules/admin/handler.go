@@ -266,6 +266,8 @@ func handleServiceError(c *gin.Context, reqID string, err error, fallbackMsg str
 		c.JSON(http.StatusConflict, gin.H{"error": "A category with this slug already exists"})
 	case errors.Is(err, ErrRefundAlreadyDecided):
 		c.JSON(http.StatusConflict, gin.H{"error": "refund has already been decided"})
+	case errors.Is(err, ErrSellerAlreadyDecided):
+		c.JSON(http.StatusConflict, gin.H{"error": "seller application has already been decided"})
 	case errors.Is(err, ErrLastAdmin):
 		c.JSON(http.StatusConflict, gin.H{"error": "cannot remove the last administrator"})
 	default:
