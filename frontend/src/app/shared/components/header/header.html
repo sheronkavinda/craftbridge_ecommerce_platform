@@ -17,7 +17,7 @@
     <div class="header-actions">
       <a routerLink="/wishlist" aria-label="Wishlist" class="icon-link" routerLinkActive="icon-active" ariaCurrentWhenActive="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg></a>
       <a [routerLink]="auth.isLoggedIn() ? '/account/profile' : '/login'" aria-label="Account" class="icon-link" routerLinkActive="icon-active" ariaCurrentWhenActive="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></a>
-      <a routerLink="/cart" aria-label="Shopping cart" class="icon-link" routerLinkActive="icon-active" ariaCurrentWhenActive="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l2 14H3L5 7Z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg></a>
+      <a routerLink="/cart" class="icon-link cart-link" [attr.aria-label]="cartCount() === null ? 'Shopping cart' : 'Shopping cart, ' + cartCount() + ' items'" routerLinkActive="icon-active" ariaCurrentWhenActive="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l2 14H3L5 7Z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg>@if (cartCount(); as count) { <span class="cart-count" aria-hidden="true">{{ count > 99 ? '99+' : count }}</span> }</a>
       <a routerLink="/seller/application" class="seller-link">Sell with us</a>
       <button type="button" class="icon-link menu-toggle" aria-label="Toggle menu" aria-controls="mobile-navigation" [attr.aria-expanded]="menuOpen()" (click)="toggleMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     </div>
