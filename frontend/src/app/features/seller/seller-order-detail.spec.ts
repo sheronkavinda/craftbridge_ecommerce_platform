@@ -100,7 +100,7 @@ describe('SellerOrderDetail', () => {
     });
   });
 
-  it('keeps Mark as shipped disabled when order is already shipped', () => {
+  it('shows read-only shipment summary and Mark as delivered when order is already shipped', () => {
     mockSellerApi.order.and.returnValue(
       of({
         item: {
@@ -108,19 +108,83 @@ describe('SellerOrderDetail', () => {
           status: 'shipped',
           carrier: 'Sri Lanka Post',
           tracking_number: 'LK123456789',
+          shipped_at: '2026-12-02T11:00:00Z',
         },
       }),
     );
 
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.querySelector('[data-testid="mark-shipped-btn"]')).toBeNull();
+    const summary = fixture.nativeElement.querySelector(
+      '[data-testid="shipment-readonly-summary"]',
+    ) as HTMLElement;
+    expect(summary.textContent).toContain('Sri Lanka Post');
+    expect(summary.textContent).toContain('LK123456789');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="mark-delivered-btn"]'),
+    ).toBeTruthy();
+  });
+
+  it('shows Refunded chip, info banner, and disables Mark as shipped for fully refunded orders', () => {
+    mockSellerApi.order.and.returnValue(
+      of({
+        item: {
+          ...processingOrder,
+          refunded_cents: 6800,
+        },
+      }),
+    );
+
+    fixture.detectChanges();
+
+    const breadcrumb = fixture.nativeElement.querySelector(
+      '[data-testid="seller-order-breadcrumb"]',
+    ) as HTMLElement;
+    expect(breadcrumb.textContent).toContain('Order #42');
+    expect(breadcrumb.textContent).toContain('Suborder #101');
+
+    const statusChip = fixture.nativeElement.querySelector(
+      '[data-testid="seller-order-status-chip"]',
+    ) as HTMLElement;
+    expect(statusChip.textContent?.trim()).toBe('Refunded');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="seller-refunded-banner"]') as HTMLElement)
+        .textContent,
+    ).toContain('This order was refunded; shipping is disabled.');
+
     const btn = fixture.nativeElement.querySelector(
       '[data-testid="mark-shipped-btn"]',
     ) as HTMLButtonElement;
     expect(btn.disabled).toBeTrue();
+  });
+
+  it('shows partial refund warning while keeping Mark as shipped enabled', () => {
+    mockSellerApi.order.and.returnValue(
+      of({
+        item: {
+          ...processingOrder,
+          refunded_cents: 1000,
+        },
+      }),
+    );
+
+    fixture.detectChanges();
     expect(
-      fixture.nativeElement.querySelector('[data-testid="mark-delivered-btn"]'),
-    ).toBeTruthy();
+      (
+        fixture.nativeElement.querySelector(
+          '[data-testid="seller-partial-refund-warning"]',
+        ) as HTMLElement
+      ).textContent,
+    ).toContain('$10.00 USD');
+
+    fixture.componentInstance.shipmentForm.controls.tracking_number.setValue('LK123456789');
+    fixture.detectChanges();
+
+    const btn = fixture.nativeElement.querySelector(
+      '[data-testid="mark-shipped-btn"]',
+    ) as HTMLButtonElement;
+    expect(btn.disabled).toBeFalse();
   });
 
   it('displays backend error banner when updateFulfillment fails with 409', () => {

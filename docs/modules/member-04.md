@@ -37,8 +37,8 @@ All routes are mounted under `/api/v1` and require `Authorization: Bearer <token
 
 | Method | Path | Purpose |
 | :--- | :--- | :--- |
-| `GET` | `/api/v1/seller/orders` | List paid `seller_orders` for the seller's shops with items, address snapshot, and tracking (`{"items": SellerOrderView[]}`) |
-| `GET` | `/api/v1/seller/orders/:id` | Get a single paid `seller_order` owned by the seller (`{"item": SellerOrderView}`) |
+| `GET` | `/api/v1/seller/orders` | List paid `seller_orders` for the seller's shops with items, `refunded_cents`, address snapshot, and tracking (`{"items": SellerOrderView[]}`) |
+| `GET` | `/api/v1/seller/orders/:id` | Get a single paid `seller_order` owned by the seller (`{"item": SellerOrderView}`, including `refunded_cents`) |
 | `PATCH` | `/api/v1/seller/orders/:id/fulfillment` | Update fulfillment (`{"status": "shipped"\|"delivered", "carrier", "tracking_number", "note"}`) |
 | `GET` | `/api/v1/seller/shipping-rates` | Get the seller shop's US shipping rate |
 | `PUT` | `/api/v1/seller/shipping-rates` | Create/update the seller shop's US shipping rate (`base_fee_cents`, `additional_item_fee_cents`) |
@@ -57,6 +57,8 @@ All routes are mounted under `/api/v1` and require `Authorization: Bearer <token
    - Late payments on `cancelled`/`expired` orders return `order.ErrInvalidTransition` (logged as a warning without crashing or retrying forever).
 3. **Fulfillment**:
    - `seller_orders.status`: `processing` -> `shipped` (creates/updates `shipments` with `carrier` + `tracking_number`) -> `delivered`.
+   - **Refund Guard**: Before transitioning to `shipped` or `delivered`, `UpdateFulfillment` sums `COMPLETED` refunds attributed to the seller order (`refunds.seller_id = sellerUserID`, or empty `seller_id` on a single-seller order). If `completed_refund_cents >= subtotal_cents + shipping_cents`, the request is rejected with `409 Conflict` (`"order has been fully refunded and cannot be shipped"`). Partial refunds remain shippable.
+   - `SellerOrderView` includes `refunded_cents` (integer USD cents) so the seller UI displays `Refunded` / `Partially refunded` status and disables shipping on fully refunded orders.
    - When all `seller_orders` for a parent order reach `delivered`, `orders.status` transitions to `completed`.
 4. **Expiry / Cancellation**:
    - Buyer cancellation or the order expiry worker (`ORDER_EXPIRY_ENABLED=1`) transitions `pending_payment` orders to `cancelled`/`expired` and releases `stock_reservations`.

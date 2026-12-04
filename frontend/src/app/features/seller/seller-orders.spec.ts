@@ -96,6 +96,34 @@ describe('SellerOrders', () => {
     expect(rows[0].textContent).toContain('Marcus Chen');
   });
 
+  it('renders Refunded and Partially refunded chips and excludes fully refunded orders from Processing tab', () => {
+    mockSellerApi.orders.and.returnValue(
+      of({
+        items: [
+          { ...sampleOrders[0], refunded_cents: 6800 },
+          { ...sampleOrders[1], status: 'processing', refunded_cents: 1000 },
+        ],
+      }),
+    );
+    fixture.detectChanges();
+
+    const rowsAll = fixture.nativeElement.querySelectorAll('[data-testid="seller-order-row"]');
+    expect(rowsAll.length).toBe(2);
+    expect(rowsAll[0].textContent).toContain('Refunded');
+    expect(rowsAll[1].textContent).toContain('Partially refunded');
+
+    const processingTab = fixture.nativeElement.querySelector(
+      '[data-testid="seller-orders-filter-tab"][data-filter-value="processing"]',
+    ) as HTMLButtonElement;
+    expect(processingTab.textContent).toContain('1');
+    processingTab.click();
+    fixture.detectChanges();
+
+    const rowsProcessing = fixture.nativeElement.querySelectorAll('[data-testid="seller-order-row"]');
+    expect(rowsProcessing.length).toBe(1);
+    expect(rowsProcessing[0].textContent).toContain('Marcus Chen');
+  });
+
   it('renders empty state when there are no paid orders', () => {
     mockSellerApi.orders.and.returnValue(of({ items: [] }));
     fixture.detectChanges();
