@@ -49,16 +49,17 @@ func (h *Handler) DownloadOrderReceipt(c *gin.Context) {
 		return
 	}
 
-	htmlBytes, err := h.service.RenderReceiptHTML(view)
+	pdfBytes, err := h.service.RenderReceiptPDF(view)
 	if err != nil {
-		log.Printf("[req_id=%s] failed to render receipt HTML: %v", reqID, err)
+		log.Printf("[req_id=%s] failed to render receipt PDF: %v", reqID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to render receipt document"})
 		return
 	}
 
-	filename := fmt.Sprintf("receipt-%s.html", view.ReceiptNumber)
+	filename := fmt.Sprintf("receipt-%s.pdf", view.ReceiptNumber)
 	c.Writer.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
-	c.Data(http.StatusOK, "text/html; charset=utf-8", htmlBytes)
+	c.Header("Cache-Control", "private, no-store")
+	c.Data(http.StatusOK, "application/pdf", pdfBytes)
 }
 
 func extractVerifiedActor(c *gin.Context) (Actor, string) {

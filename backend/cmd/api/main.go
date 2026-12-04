@@ -144,6 +144,10 @@ func (p *refundPaymentReaderAdapter) GetPaidAttemptForOrder(
 		}, refund.ErrNoVerifiedPayment
 	}
 
+	// Historical local test records are not real refundable payments.
+	if att.Provider == "local_mock" {
+		return refund.PaidPayment{}, refund.ErrNoVerifiedPayment
+	}
 	provRef := att.ID
 	if att.ProviderReference != nil && strings.TrimSpace(*att.ProviderReference) != "" {
 		provRef = strings.TrimSpace(*att.ProviderReference)

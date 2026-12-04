@@ -76,6 +76,9 @@ type ReceiptView struct {
 	Amount            string            `json:"amount"`
 	Currency          string            `json:"currency"`
 	Items             []ReceiptLineItem `json:"items"`
+	SubtotalCents     *int64            `json:"subtotal_cents,omitempty"`
+	ShippingCents     *int64            `json:"shipping_cents,omitempty"`
+	TaxCents          *int64            `json:"tax_cents,omitempty"`
 	RefundedCents     int64             `json:"refunded_cents"`
 	NetPaidCents      int64             `json:"net_paid_cents"`
 	Status            string            `json:"status"`
@@ -93,6 +96,8 @@ func GenerateReceiptNumber(orderID string, refTime time.Time) string {
 // FormatPaymentMethodLabel maps a canonical provider code to a human-readable payment method label.
 func FormatPaymentMethodLabel(provider string) string {
 	switch strings.ToLower(strings.TrimSpace(provider)) {
+	case "local_mock":
+		return "Local mock — test only"
 	case "payhere_sandbox", "payhere":
 		return "PayHere Sandbox"
 	default:

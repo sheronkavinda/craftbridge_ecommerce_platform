@@ -22,6 +22,7 @@ const shopOwner: CanActivateFn = () => {
     );
 };
 export const sellerRoutes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   {
     path: 'application',
     canActivate: [authGuard],

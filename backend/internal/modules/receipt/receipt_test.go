@@ -288,7 +288,7 @@ func TestReceipt_ViewDownloadIdempotencyAndSecurity(t *testing.T) {
 		}
 	})
 
-	t.Run("download endpoint sets attachment header and HTML-escapes <script>alert(1)</script> in buyer name", func(t *testing.T) {
+	t.Run("download endpoint returns PDF attachment with owner checks", func(t *testing.T) {
 		t.Parallel()
 
 		repo := newFakeReceiptRepo()
@@ -322,20 +322,30 @@ func TestReceipt_ViewDownloadIdempotencyAndSecurity(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("download receipt got HTTP %d, want 200", rec.Code)
 		}
-		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/html") {
-			t.Errorf("got Content-Type %q, want text/html; charset=utf-8", ct)
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "application/pdf") {
+			t.Errorf("got Content-Type %q, want application/pdf", ct)
 		}
 		expectedNum := GenerateReceiptNumber("order-xss", paidAt)
-		if disp := rec.Header().Get("Content-Disposition"); disp != `attachment; filename="receipt-`+expectedNum+`.html"` {
+		if disp := rec.Header().Get("Content-Disposition"); disp != `attachment; filename="receipt-`+expectedNum+`.pdf"` {
 			t.Errorf("got Content-Disposition %q", disp)
 		}
 
-		htmlBody := rec.Body.String()
-		if strings.Contains(htmlBody, "<script>alert(1)</script>") {
-			t.Fatalf("unescaped <script> tag found in downloaded HTML receipt: %s", htmlBody)
+		if !strings.HasPrefix(rec.Body.String(), "%PDF-") {
+			t.Fatal("receipt response does not have a PDF signature")
 		}
-		if !strings.Contains(htmlBody, "&lt;script&gt;alert(1)&lt;/script&gt;") {
-			t.Errorf("expected escaped buyer name in HTML output, got: %s", htmlBody)
+		if !strings.Contains(rec.Header().Get("Cache-Control"), "no-store") {
+			t.Fatal("private receipt must not be cached")
+		}
+		view, err := svc.GetOrderReceipt(context.Background(), Actor{ID: "buyer-001", Role: "buyer"}, "order-xss")
+		if err != nil {
+			t.Fatal(err)
+		}
+		htmlBody, err := svc.RenderReceiptHTML(view)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(htmlBody), "<script>alert(1)</script>") || !strings.Contains(string(htmlBody), "&lt;script&gt;alert(1)&lt;/script&gt;") {
+			t.Fatal("HTML renderer no longer escapes buyer name")
 		}
 	})
 }

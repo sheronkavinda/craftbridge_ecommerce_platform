@@ -1,6 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { finalize } from 'rxjs';
+import { Header } from '../../../../shared/components/header/header';
 import { AccountApiService } from '../../../account/account-api.service';
 import { buildInitials } from '../payment-labels';
 
@@ -16,22 +19,24 @@ export type AccountNavItemId =
 interface AccountNavItem {
   id: AccountNavItemId;
   label: string;
-  /** App route; null means a visual-only placeholder link (href="#"). */
+  /** Null means the feature is not available yet. */
   route: string | null;
   icon: 'box' | 'card' | 'refresh' | 'pin' | 'bell' | 'user';
 }
 
-// TODO(member-01/member-03): Swap for the shared account shell and real signed-in user once merged.
 @Component({
   selector: 'app-account-shell',
   standalone: true,
-  imports: [RouterLink, NgTemplateOutlet],
+  imports: [RouterLink, NgTemplateOutlet, Header],
   templateUrl: './account-shell.component.html',
   styleUrl: './account-shell.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountShellComponent implements OnInit {
   private readonly accountApi = inject(AccountApiService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  readonly signingOut = signal(false);
 
   readonly activeItem = input<AccountNavItemId | null>(null);
   readonly showShippingInfo = input<boolean>(false);
@@ -68,13 +73,21 @@ export class AccountShellComponent implements OnInit {
   readonly navItems: AccountNavItem[] = [
     { id: 'orders', label: 'Orders', route: '/orders', icon: 'box' },
     { id: 'payments', label: 'Payments', route: '/payments/history', icon: 'card' },
-    // Route arrives in Step 9.
     { id: 'refunds', label: 'Returns & Refunds', route: '/payments/refunds', icon: 'refresh' },
-    // TODO: Addresses / Notifications / Account Settings pages are not built yet.
-    { id: 'addresses', label: 'Addresses', route: null, icon: 'pin' },
+    // Notifications has no route yet.
+    { id: 'addresses', label: 'Addresses', route: '/account/addresses', icon: 'pin' },
     { id: 'notifications', label: 'Notifications', route: null, icon: 'bell' },
-    { id: 'settings', label: 'Account Settings', route: null, icon: 'user' },
+    { id: 'settings', label: 'Account Settings', route: '/account/profile', icon: 'user' },
   ];
+
+  signOut(): void {
+    if (this.signingOut()) return;
+    this.signingOut.set(true);
+    this.auth.logout().pipe(finalize(() => this.signingOut.set(false))).subscribe({
+      next: () => { void this.router.navigate(['/login']); },
+      error: () => { void this.router.navigate(['/login']); },
+    });
+  }
 
   isActive(id: AccountNavItemId): boolean {
     const active = this.activeItem();

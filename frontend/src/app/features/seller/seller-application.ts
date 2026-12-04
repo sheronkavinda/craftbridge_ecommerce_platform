@@ -26,7 +26,9 @@ interface ApplicationResponse {
     <app-header />
     <main class="application">
       <section class="application-card">
-        <h1 class="mb-6 font-serif text-3xl font-bold">Seller application</h1>
+        <p class="cb-final-eyebrow">SELL WITH CRAFTBRIDGE</p>
+        <h1 class="mb-6 font-serif text-3xl font-bold">Open your <em>shop.</em></h1>
+        <p class="cb-final-description">Tell us about your handmade business and submit your application for review.</p>
 
         @if (message()) {
           <p role="alert" class="mb-4 text-red-700">{{ message() }}</p>

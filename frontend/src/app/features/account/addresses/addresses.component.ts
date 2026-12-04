@@ -1,3 +1,4 @@
+import { AccountShellComponent } from '../../payments/shared/account-shell/account-shell.component';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -7,7 +8,7 @@ import { Address } from '../account.models';
 @Component({
   standalone: true,
   selector: 'app-addresses',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [AccountShellComponent, ReactiveFormsModule, RouterLink],
   templateUrl: './addresses.component.html',
 })
 export class AddressesComponent implements OnInit {

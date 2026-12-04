@@ -1,3 +1,4 @@
+import { PaymentsShellComponent } from '../shared/payments-shell/payments-shell.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -46,6 +47,7 @@ describe('PaymentRedirectComponent', () => {
         },
       ],
     });
+    TestBed.overrideComponent(PaymentsShellComponent, { set: { template: '<ng-content />', imports: [] } });
     const fixture = TestBed.createComponent(PaymentRedirectComponent);
     fixture.detectChanges();
     return fixture;

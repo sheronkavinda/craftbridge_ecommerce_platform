@@ -109,6 +109,11 @@ export class ReceiptComponent implements OnInit {
     this.printPage();
   }
 
+  isMockReceipt(receipt: ReceiptView): boolean {
+    const method = receipt.payment_method.trim().toLowerCase();
+    return method.includes('local mock') || method === 'local_mock';
+  }
+
   itemLineTotalCents(item: ReceiptItem): number {
     if (typeof item.line_total_cents === 'number' && Number.isFinite(item.line_total_cents)) {
       return item.line_total_cents;
