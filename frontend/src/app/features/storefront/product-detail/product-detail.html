@@ -1,401 +1,57 @@
-
 <app-header />
-
-<main class="min-h-screen bg-[#F7F3EE] text-[#14213A]">
-  <div class="mx-auto max-w-[1440px] px-5 py-6 lg:px-8">
-
-    <!-- Breadcrumb -->
-    <nav class="mb-5 flex flex-wrap items-center gap-2 text-xs text-[#7B756F]">
-      <a routerLink="/" class="hover:text-[#B6502C]">Home</a>
-      <span>›</span>
-      <a routerLink="/shop" class="hover:text-[#B6502C]">Shop</a>
-      <span>›</span>
-      <span class="text-[#14213A]">
-        {{ product()?.name || 'Product Detail' }}
-      </span>
-    </nav>
-
-    @if (loading()) {
-      <div class="py-28 text-center text-gray-600">
-        Loading product details...
-      </div>
-    } @else if (error()) {
-      <div class="rounded-xl bg-white p-12 text-center">
-        <h2 class="text-2xl font-bold">Unable to load product</h2>
-        <p class="mt-3 text-gray-500">{{ error() }}</p>
-        <a routerLink="/shop" class="mt-6 inline-block text-[#B6502C] underline">
-          Back to Shop
-        </a>
-      </div>
-    } @else if (product(); as item) {
-
-      <!-- Main Product Layout -->
-      <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-
-        <!-- LEFT: Product Gallery -->
-        <section class="flex min-w-0 flex-col-reverse gap-4 sm:flex-row">
-
-          <!-- Thumbnail Gallery -->
-          <div class="flex shrink-0 gap-3 overflow-x-auto sm:w-[76px] sm:flex-col">
+<main class="detail-page">
+  <nav class="breadcrumb" aria-label="Breadcrumb"><a routerLink="/">Home</a><span aria-hidden="true">/</span><a routerLink="/shop">Shop</a><span aria-hidden="true">/</span><span aria-current="page">{{ product()?.name || 'Product details' }}</span></nav>
+  @if (loading()) {
+    <section class="state" role="status">Loading product details…</section>
+  } @else if (error()) {
+    <section class="state" role="alert"><h1>Unable to load product</h1><p>{{ error() }}</p><div class="actions"><button type="button" class="primary" (click)="reload()">Try again</button><a class="secondary" routerLink="/shop">Back to shop</a></div></section>
+  } @else if (product(); as item) {
+    <div class="product-layout">
+      <section class="gallery" aria-label="Product photographs">
+        <div class="photo">
+          @if (selectedImage(); as image) {
+            @if (!failedImages().has(image.url)) {
+              <img [src]="image.url" [alt]="image.alt" (error)="imageFailed(image.url)" />
+              <button class="zoom" type="button" (click)="openGallery(zoomDialog)" aria-label="Enlarge product photograph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M7.5 10.5h6M10.5 7.5v6"/></svg><span>Enlarge</span></button>
+            } @else { <div class="photo-empty">This photograph is unavailable.</div> }
+          } @else { <div class="photo-empty"><img src="/images/craftbridge-logo.svg" alt="" /> <p>{{ item.galleryError ? 'Could not load photographs.' : 'No product photographs available.' }}</p></div> }
+        </div>
+        @if (item.images.length > 1) {
+          <div class="thumbs" aria-label="Choose a product photograph">
             @for (image of item.images; track $index) {
-              <button
-                type="button"
-                (click)="selectImage($index)"
-                [attr.aria-label]="'View product image ' + ($index + 1)"
-                [attr.aria-pressed]="selectedImageIndex() === $index"
-                class="h-[76px] w-[76px] shrink-0 overflow-hidden rounded-lg border-2 bg-white transition"
-                [class.border-[#B6502C]]="selectedImageIndex() === $index"
-                [class.border-[#E5DED5]]="selectedImageIndex() !== $index"
-              >
-                <img
-                  [src]="image"
-                  [alt]="item.name + ' image ' + ($index + 1)"
-                  class="h-full w-full object-cover"
-                />
+              <button type="button" [class.active]="selectedImageIndex() === $index" [attr.aria-pressed]="selectedImageIndex() === $index" [attr.aria-label]="'View image ' + ($index + 1)" (click)="selectImage($index)">
+                @if (!failedImages().has(image.url)) { <img [src]="image.url" [alt]="image.alt" loading="lazy" (error)="imageFailed(image.url)" /> } @else { <span>Image {{ $index + 1 }}</span> }
               </button>
             }
           </div>
-
-          <!-- Main Product Image -->
-          <div class="relative aspect-[1.18/1] min-w-0 flex-1 overflow-hidden rounded-xl bg-[#E9E0D5]">
-            @if (selectedImage(); as image) {
-              <img
-                [src]="image"
-                [alt]="item.name"
-                class="h-full w-full object-cover"
-              />
-            } @else {
-              <div class="flex h-full items-center justify-center text-sm text-gray-500">
-                Product image unavailable
-              </div>
-            }
-
-            <!-- Zoom button (UI only until zoom is implemented) -->
-            <span
-              aria-label="Image zoom preview"
-              class="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-md"
-            >
-              <svg class="h-5 w-5" fill="none" stroke="currentColor"
-                stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="10.8" cy="10.8" r="6.5"></circle>
-                <path d="m16 16 5 5M8 10.8h5.6M10.8 8v5.6"></path>
-              </svg>
-            </span>
-          </div>
-        </section>
-
-        <!-- RIGHT: Product Information -->
-        <section class="min-w-0">
-
-          <!-- Seller and Wishlist -->
-          <div class="mb-2 flex items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="font-semibold text-[#52684D]">
-                {{ item.sellerName }}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              (click)="toggleWishlist()"
-              [disabled]="wishlistLoading()"
-              [attr.aria-pressed]="isWishlisted()"
-              [attr.aria-label]="isWishlisted() ? 'Remove from wishlist' : 'Add to wishlist'"
-              class="flex h-11 w-11 items-center justify-center rounded-full border border-[#E5DED5] bg-white text-2xl text-[#B6502C] transition hover:shadow-md"
-            >
-              {{ isWishlisted() ? '♥' : '♡' }}
-            </button>
-          </div>
-
-          <!-- Product Name -->
-
-<!-- Wishlist Feedback -->
-@if (wishlistMessage()) {
-  <p
-    role="status"
-    aria-live="polite"
-    class="mb-4 rounded-lg border border-[#E8E1D8] bg-white px-4 py-3 text-sm text-[#18314C]"
-  >
-    {{ wishlistMessage() }}
-  </p>
-}
-
-          <h1 class="font-serif text-3xl font-bold leading-tight sm:text-4xl">
-            {{ item.name }}
-          </h1>
-
-          <!-- Rating and Origin -->
-          <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
-            @if (item.rating !== null) {
-              <span class="tracking-wider text-[#C98A2E]">★★★★★</span>
-              <span class="font-medium">{{ item.rating }}</span>
-              <span class="text-[#7B756F]">
-                ({{ item.reviewCount }} reviews)
-              </span>
-            } @else {
-              <span class="text-[#7B756F]">No reviews yet</span>
-            }
-
-            <span class="text-[#D7CEC3]">|</span>
-
-            <span class="flex items-center gap-1 text-[#586271]">
-              <svg class="h-4 w-4" fill="none" stroke="currentColor"
-                stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"></path>
-                <circle cx="12" cy="10" r="2.5"></circle>
-              </svg>
-              Ships from {{ item.origin }}
-            </span>
-          </div>
-
-          <!-- Price -->
-          <p class="mt-5 font-serif text-3xl font-bold sm:text-4xl">
-            {{ item.currency }} {{ item.price.toFixed(2) }}
-          </p>
-
-          <!-- Size -->
-          @if (item.sizes.length > 0) {
-            <div class="mt-7">
-              <div class="mb-3 flex items-center justify-between">
-                <h2 class="text-sm font-bold">Size</h2>
-                <span class="text-xs text-[#7B756F]">
-                  Select your preferred size
-                </span>
-              </div>
-
-              <div class="grid grid-cols-3 gap-2">
-                @for (size of item.sizes; track size) {
-                  <button
-                    type="button"
-                    (click)="selectSize(size)"
-                    [attr.aria-pressed]="selectedSize() === size"
-                    class="min-h-[60px] rounded-lg border px-2 py-3 text-center transition"
-                    [class.border-[#B6502C]]="selectedSize() === size"
-                    [class.bg-[#FBEDE6]]="selectedSize() === size"
-                    [class.border-[#D8D6D2]]="selectedSize() !== size"
-                    [class.bg-white]="selectedSize() !== size"
-                  >
-                    <span class="block text-sm font-semibold">
-                      {{ size }}
-                    </span>
-                  </button>
-                }
-              </div>
-            </div>
-          }
-
-          <!-- Quantity -->
-          <div class="mt-7">
-            <h2 class="mb-3 text-sm font-bold">Quantity</h2>
-
-            <div class="flex flex-wrap items-center gap-5">
-              <div class="flex overflow-hidden rounded-lg border border-[#D8D6D2] bg-white">
-                <button
-                  type="button"
-                  (click)="decreaseQuantity()"
-                  [disabled]="quantity() <= 1"
-                  aria-label="Decrease quantity"
-                  class="flex h-11 w-11 items-center justify-center text-xl disabled:opacity-40"
-                >
-                  −
-                </button>
-
-                <span class="flex h-11 w-12 items-center justify-center border-x border-[#D8D6D2] text-sm font-semibold">
-                  {{ quantity() }}
-                </span>
-
-                <button
-                  type="button"
-                  (click)="increaseQuantity()"
-                  [disabled]="item.stockQuantity !== null && quantity() >= item.stockQuantity"
-                  aria-label="Increase quantity"
-                  class="flex h-11 w-11 items-center justify-center text-xl disabled:opacity-40"
-                >
-                  +
-                </button>
-              </div>
-
-              @if (item.stockQuantity !== null) {
-                <span class="flex items-center gap-2 text-sm font-medium">
-                  <span
-                    class="h-2 w-2 rounded-full"
-                    [class.bg-[#53784C]]="item.stockQuantity > 0"
-                    [class.bg-red-500]="item.stockQuantity === 0"
-                  ></span>
-                  {{ item.stockQuantity > 0 ? item.stockQuantity + ' in stock' : 'Out of stock' }}
-                </span>
-              }
-            </div>
-          </div>
-
-          <!-- Action Buttons -->
-          <div class="mt-5 grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              (click)="addToCart()"
-              [disabled]="cartPending() || item.stockQuantity === 0"
-              class="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-[#BF5936] px-3 font-semibold text-white transition hover:bg-[#A6492B] disabled:opacity-50"
-            >
-              <svg class="h-5 w-5" fill="none" stroke="currentColor"
-                stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="9" cy="21" r="1"></circle>
-                <circle cx="20" cy="21" r="1"></circle>
-                <path d="M1 1h4l2.5 13h12l2-9H6"></path>
-              </svg>
-              {{ cartPending() ? 'Adding...' : 'Add to Cart' }}
-            </button>
-
-            <button
-              type="button"
-              (click)="buyNow()"
-              [disabled]="item.stockQuantity === 0"
-              class="min-h-14 rounded-lg bg-[#18344B] px-3 font-semibold text-white transition hover:bg-[#294C67] disabled:opacity-50"
-            >
-              Buy Now
-            </button>
-          </div>
-
-          <p role="status" aria-live="polite" class="mt-2 text-sm">
-            {{ cartMessage() }}
-          </p>
-
-          <!-- Delivery Information -->
-          <!-- Reference-layout placeholders; replace with real API data -->
-          <div class="mt-5 grid grid-cols-3 gap-2 border-t border-[#E5DED5] pt-5">
-
-            <div class="flex items-start gap-2">
-              <svg class="h-6 w-6 shrink-0" fill="none" stroke="currentColor"
-                stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m12 2 9 5-9 5-9-5 9-5ZM3 7v10l9 5 9-5V7M12 12v10"></path>
-              </svg>
-              <div>
-                <p class="text-[11px] text-[#7B756F]">Processing time</p>
-                <p class="text-xs font-semibold">To be confirmed</p>
-              </div>
-            </div>
-
-            <div class="flex items-start gap-2 border-l border-[#E5DED5] pl-3">
-              <svg class="h-6 w-6 shrink-0" fill="none" stroke="currentColor"
-                stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M2 5h12v12H2zM14 9h4l4 4v4h-8z"></path>
-                <circle cx="6" cy="19" r="2"></circle>
-                <circle cx="18" cy="19" r="2"></circle>
-              </svg>
-              <div>
-                <p class="text-[11px] text-[#7B756F]">Estimated delivery</p>
-                <p class="text-xs font-semibold">To be confirmed</p>
-              </div>
-            </div>
-
-            <div class="flex items-start gap-2 border-l border-[#E5DED5] pl-3">
-              <svg class="h-6 w-6 shrink-0" fill="none" stroke="currentColor"
-                stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 3h9l9 9-9 9-9-9V3Z"></path>
-                <circle cx="8" cy="8" r="1.5"></circle>
-              </svg>
-              <div>
-                <p class="text-[11px] text-[#7B756F]">Shipping cost</p>
-                <p class="text-xs font-semibold">At checkout</p>
-              </div>
-            </div>
-
-          </div>
-        </section>
-      </div>
-
-      <!-- Bottom Information Cards -->
-      <div class="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-
-        <!-- Materials -->
-        <section class="min-h-40 rounded-xl border border-[#E8E1D8] bg-white/80 p-5">
-          <div class="mb-4 flex items-center gap-3">
-            <svg class="h-6 w-6 text-[#536A50]" fill="none"
-              stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M20 4C9 4 4 9 4 17c7 1 16-3 16-13ZM4 20c3-6 7-9 12-12"></path>
-            </svg>
-            <h3 class="text-sm font-bold">Materials</h3>
-          </div>
-          <p class="text-sm leading-6 text-[#6F747C]">
-            {{ item.materials || 'Not specified' }}
-          </p>
-        </section>
-
-        <!-- Origin -->
-        <section class="min-h-40 rounded-xl border border-[#E8E1D8] bg-white/80 p-5">
-          <div class="mb-4 flex items-center gap-3">
-            <svg class="h-6 w-6 text-[#536A50]" fill="none"
-              stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"></path>
-              <circle cx="12" cy="10" r="2.5"></circle>
-            </svg>
-            <h3 class="text-sm font-bold">Origin</h3>
-          </div>
-          <p class="text-sm leading-6 text-[#6F747C]">
-            {{ item.origin || 'Not specified' }}
-          </p>
-        </section>
-
-        <!-- Dimensions -->
-        <section class="min-h-40 rounded-xl border border-[#E8E1D8] bg-white/80 p-5">
-          <div class="mb-4 flex items-center gap-3">
-            <svg class="h-6 w-6 text-[#536A50]" fill="none"
-              stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 2 9 5-9 5-9-5 9-5ZM3 7v10l9 5 9-5V7M12 12v10"></path>
-            </svg>
-            <h3 class="text-sm font-bold">Dimensions &amp; Weight</h3>
-          </div>
-          <p class="text-sm leading-6 text-[#6F747C]">
-            {{ item.dimensions || 'Not specified' }}
-          </p>
-        </section>
-
-        <!-- Handmade Story -->
-        <section class="min-h-40 rounded-xl border border-[#E8E1D8] bg-white/80 p-5">
-          <div class="mb-4 flex items-center gap-3">
-            <svg class="h-6 w-6 text-[#536A50]" fill="none"
-              stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 6C8 3 4 4 2 5v14c4-2 7-1 10 1 3-2 6-3 10-1V5c-4-2-7-1-10 1ZM12 6v14"></path>
-            </svg>
-            <h3 class="text-sm font-bold">The Handmade Story</h3>
-          </div>
-          <p class="text-sm leading-6 text-[#6F747C]">
-            {{ item.handmadeStory || 'Not available yet' }}
-          </p>
-        </section>
-
-        <!-- Returns -->
-        <section class="min-h-40 rounded-xl border border-[#E8E1D8] bg-white/80 p-5">
-          <div class="mb-4 flex items-center gap-3">
-            <svg class="h-6 w-6 text-[#536A50]" fill="none"
-              stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 11a9 9 0 1 1 2 6M3 4v7h7"></path>
-            </svg>
-            <h3 class="text-sm font-bold">Returns &amp; Care</h3>
-          </div>
-          <p class="text-sm leading-6 text-[#6F747C]">
-            {{ item.returnsPolicy || 'Not specified' }}
-          </p>
-        </section>
-
-      </div>
-
-    } @else {
-      <!-- No real product available yet -->
-      <div class="rounded-xl border border-[#E8E1D8] bg-white px-6 py-20 text-center">
-        <h2 class="font-serif text-2xl font-bold">
-          Product details unavailable
-        </h2>
-        <p class="mt-3 text-gray-500">
-          Product information will appear here when it is available from the catalog.
-        </p>
-        <a
-          routerLink="/shop"
-          class="mt-6 inline-block rounded-lg bg-[#B6502C] px-6 py-3 font-semibold text-white"
-        >
-          Back to Shop
-        </a>
-      </div>
-    }
-
-  </div>
+        }
+        @if (item.galleryError) { <button type="button" class="text-button" (click)="reload()">Retry loading photos</button> }
+        <p class="photo-caption">{{ item.images.length ? 'Product photographs · ' + (selectedImageIndex() + 1) + ' of ' + item.images.length : 'Product photographs' }}</p>
+        <dialog #zoomDialog class="lightbox" aria-label="Enlarged product photograph" (keydown)="galleryKey($event)">
+          <div class="lightbox-head"><strong>{{ item.name }}</strong><button type="button" class="secondary" (click)="closeGallery(zoomDialog)" autofocus>Close ×</button></div>
+          @if (selectedImage(); as image) { @if (!failedImages().has(image.url)) { <img [src]="image.url" [alt]="image.alt" (error)="imageFailed(image.url)" /> } @else { <p>Photograph unavailable.</p> } }
+          @if (item.images.length > 1) { <div class="lightbox-nav"><button class="secondary" type="button" [disabled]="selectedImageIndex() === 0" (click)="selectImage(selectedImageIndex()-1)">← Previous</button><span>{{ selectedImageIndex()+1 }} / {{ item.images.length }}</span><button class="secondary" type="button" [disabled]="selectedImageIndex() >= item.images.length-1" (click)="selectImage(selectedImageIndex()+1)">Next →</button></div> }
+        </dialog>
+      </section>
+      <section class="info" aria-label="Product information">
+        <div class="seller-line"><div><p class="eyebrow">{{ item.category || 'THE HANDMADE COLLECTION' }}</p>@if (item.shop; as shop) { <a class="seller-link" [routerLink]="['/artisans',shop.slug]">{{ item.sellerName }} <span aria-hidden="true">↗</span></a> } @else { <span class="seller-link">{{ item.sellerName }}</span> }</div>
+          <button type="button" class="heart" [class.saved]="isWishlisted()" [disabled]="wishlistLoading()" [attr.aria-label]="isWishlisted() ? 'Remove from wishlist' : 'Save to wishlist'" [attr.aria-pressed]="isWishlisted()" (click)="toggleWishlist()"><svg viewBox="0 0 24 24" [attr.fill]="isWishlisted() ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20.8 8.6c0 4-8.8 9.8-8.8 9.8S3.2 12.6 3.2 8.6C3.2 4 9 2.7 12 7c3-4.3 8.8-3 8.8 1.6Z"/></svg></button></div>
+        <h1>{{ item.name }}</h1>
+        <p class="price">{{ item.currency }} {{ item.price.toFixed(2) }}</p>
+        @if (wishlistMessage()) { <p class="notice" role="status">{{ wishlistMessage() }}</p> }
+        @if (item.description.trim()) { <p class="description">{{ item.description }}</p> } @else { <p class="description">The seller has not provided a product description.</p> }
+        <div class="purchase">
+          <div class="stock-line"><strong>Quantity</strong><span class="stock" [class.out]="item.stockQuantity === 0" [class.low]="item.stockQuantity > 0 && item.stockQuantity <= 5"><span class="dot" aria-hidden="true"></span>{{ item.stockQuantity === 0 ? 'Out of stock' : item.stockQuantity + ' in stock' }}</span></div>
+          <div class="quantity-line"><div class="stepper"><button type="button" aria-label="Decrease quantity" [disabled]="quantity() <= 1 || cartPending() || maximum() === 0" (click)="decreaseQuantity()">−</button><output aria-live="polite" aria-label="Selected quantity">{{ quantity() }}</output><button type="button" aria-label="Increase quantity" [disabled]="quantity() >= maximum() || cartPending()" (click)="increaseQuantity()">+</button></div><div class="subtotal"><span>Item subtotal</span><strong>{{ item.currency }} {{ (maximum() === 0 ? 0 : subtotal()).toFixed(2) }}</strong></div></div>
+          <div class="actions"><button class="primary" type="button" [disabled]="cartPending() || maximum() === 0" (click)="addToCart()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3h2l2.5 12h11l2-9H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>{{ cartPending() ? 'Adding…' : maximum() === 0 ? 'Out of stock' : 'Add to cart' }}</button><a class="secondary" routerLink="/cart">View cart →</a></div>
+          @if (cartMessage()) { <p class="notice" [class.success]="cartSuccess()" role="status">{{ cartMessage() }}</p> }
+          @if (signInRequired()) { <a class="seller-link" routerLink="/login">Sign in to continue →</a> }
+          <p class="shipping-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 5h13v12H2zM15 9h4l3 4v4h-7"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Shipping costs and order total are calculated at checkout.</span></p>
+        </div>
+        <section class="maker"><div class="maker-image">@if (item.shop?.profile_image_url && !logoFailed()) { <img [src]="mediaUrl(item.shop?.profile_image_url ?? null)" [alt]="item.sellerName" (error)="logoFailed.set(true)" /> } @else { <img src="/images/craftbridge-logo.svg" alt="" /> }</div><div class="maker-text"><p class="eyebrow">MEET THE MAKER</p><h2>{{ item.sellerName }}</h2>@if (item.shop?.description; as description) { <p>{{ description }}</p> } @if (item.shop; as shop) { <a class="seller-link" [routerLink]="['/artisans',shop.slug]">Visit storefront →</a> } @else { <a class="seller-link" routerLink="/artisans">Explore artisans →</a> }</div></section>
+      </section>
+    </div>
+    <section class="details"><div><p class="eyebrow">GOOD TO KNOW</p><h2>About this piece.</h2><p>Product information provided by the seller.</p></div><div class="details-body"><details open><summary>Product details</summary><p>{{ item.description.trim() || 'No further details have been supplied.' }}</p>@if (item.category) { <p><strong>Category:</strong> {{ item.category }}</p> }</details><details><summary>Delivery and returns</summary><p>Shipping charges are calculated at checkout. Product-specific processing times, delivery estimates and return terms have not been provided here.</p></details><details><summary>Customer reviews</summary><p>Customer review information is not available for this product here.</p></details></div></section>
+    <section class="more"><div><p class="eyebrow">KEEP EXPLORING</p><h2>Find more pieces to love.</h2><p>Discover more creations from independent makers.</p></div><a routerLink="/shop" class="primary">Continue shopping →</a></section>
+  }
 </main>
