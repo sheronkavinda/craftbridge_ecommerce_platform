@@ -1,2 +1,10 @@
 <router-outlet />
 
+
+@if (showFinalFooter()) {
+  <footer class="cb-final-footer">
+    <div><a routerLink="/" class="cb-final-brand">CraftBridge</a><p>Handmade in Sri Lanka. Delivered to the United States.</p></div>
+    <nav aria-label="Footer navigation"><a routerLink="/shop">Shop</a><a routerLink="/categories">Categories</a><a routerLink="/artisans">Artisans</a><a routerLink="/about">About</a></nav>
+    <small>Supporting independent artisan businesses.</small>
+  </footer>
+}

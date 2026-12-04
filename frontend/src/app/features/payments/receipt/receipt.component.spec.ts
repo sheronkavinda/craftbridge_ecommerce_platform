@@ -1,4 +1,7 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AuthService } from '../../../core/auth/auth.service';
+import { CartCountService } from '../../../core/cart/cart-count.service';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ReceiptView } from '../payments.models';
@@ -43,6 +46,8 @@ describe('ReceiptComponent', () => {
       imports: [ReceiptComponent],
       providers: [
         provideRouter([]),
+        { provide: AuthService, useValue: { isLoggedIn: () => true, role: () => 'buyer' } },
+        { provide: CartCountService, useValue: { count: signal<number | null>(2), refresh: () => {} } },
         { provide: PaymentsApiService, useValue: mockPaymentsApi },
         {
           provide: AccountApiService,
@@ -85,6 +90,31 @@ describe('ReceiptComponent', () => {
 
     expect(fixture.nativeElement.querySelector('[data-testid="receipt-items-table"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="receipt-refunded-row"]')).toBeNull();
+  });
+
+  it('labels simulated receipts separately and displays the shipping breakdown', () => {
+    mockPaymentsApi.getReceipt.and.returnValue(of({ ...baseReceipt, payment_method: 'Local mock — test only', subtotal_cents: 199300, shipping_cents: 700 }));
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Test Payment Receipt');
+    expect(text).not.toContain('Official Payment Receipt');
+    expect(text).toContain('NO MONEY CHARGED');
+    expect(text).toContain('Shipping');
+    expect(text).toContain('$7.00 USD');
+  });
+
+  it('preserves refund status on simulated receipts', () => {
+    mockPaymentsApi.getReceipt.and.returnValue(of({
+      ...baseReceipt,
+      payment_method: 'Local mock — test only',
+      status: 'REFUNDED',
+      refunded_cents: 200000,
+      net_paid_cents: 0,
+    }));
+    fixture.detectChanges();
+    const chip = fixture.nativeElement.querySelector('[data-testid="payment-status-chip"]') as HTMLElement;
+    expect(chip.textContent?.trim()).toBe('Refunded');
+    expect(fixture.nativeElement.textContent).not.toContain('Simulated paid');
   });
 
   it('drives the status badge from ReceiptView.status for PAID, PARTIALLY_REFUNDED, and REFUNDED', () => {
@@ -149,13 +179,13 @@ describe('ReceiptComponent', () => {
     expect(netRow.textContent).toContain('$1,954.50 USD');
   });
 
-  it('downloads the receipt via the FILE_SAVER token with filename receipt-<receipt_number>.html', () => {
-    const blob = new Blob(['<html>Receipt</html>'], { type: 'text/html' });
+  it('downloads the receipt via the FILE_SAVER token with filename receipt-<receipt_number>.pdf', () => {
+    const blob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
     mockPaymentsApi.getReceipt.and.returnValue(of(baseReceipt));
     mockPaymentsApi.downloadReceipt.and.returnValue(
       of({
         blob,
-        filename: 'receipt-RCP-20261115-A1B2C3.html',
+        filename: 'receipt-RCP-20261115-A1B2C3.pdf',
       }),
     );
 
@@ -170,7 +200,7 @@ describe('ReceiptComponent', () => {
       'order-001',
       'RCP-20261115-A1B2C3',
     );
-    expect(fileSaverSpy).toHaveBeenCalledOnceWith(blob, 'receipt-RCP-20261115-A1B2C3.html');
+    expect(fileSaverSpy).toHaveBeenCalledOnceWith(blob, 'receipt-RCP-20261115-A1B2C3.pdf');
   });
 
   it('calls the PRINT token when the Print button is clicked', () => {

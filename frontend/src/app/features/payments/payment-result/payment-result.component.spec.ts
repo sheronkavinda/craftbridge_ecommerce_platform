@@ -1,9 +1,10 @@
+import { PaymentsShellComponent } from '../shared/payments-shell/payments-shell.component';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { LAST_PAYMENT_ATTEMPT_STORAGE_KEY } from '../payment-redirect/payment-redirect.component';
 import { BuyerPayment } from '../payments.models';
-import { PaymentsApiService } from '../payments-api.service';
+import { PaymentsApiError, PaymentsApiService } from '../payments-api.service';
 import { PaymentResultComponent } from './payment-result.component';
 
 describe('PaymentResultComponent', () => {
@@ -37,6 +38,7 @@ describe('PaymentResultComponent', () => {
         },
       ],
     });
+    TestBed.overrideComponent(PaymentsShellComponent, { set: { template: '<ng-content />', imports: [] } });
     return TestBed.createComponent(PaymentResultComponent);
   }
 
@@ -173,6 +175,50 @@ describe('PaymentResultComponent', () => {
 
     expect(mockPaymentsApi.listPayments).toHaveBeenCalledOnceWith(1, 1);
     expect(mockPaymentsApi.getPayment).toHaveBeenCalledOnceWith('att-from-list');
+    fixture.destroy();
+  });
+  it('resolves a numeric order id via buyer payment history rather than treating it as an attempt id', () => {
+    const payment = { ...basePayment, order_id: '4', status: 'SUCCESS' as const };
+    mockPaymentsApi.listPayments.and.returnValue(of({ data: [payment], meta: {page: 1, page_size: 100, total: 1} }));
+    mockPaymentsApi.getPayment.and.returnValue(of(payment));
+    const fixture = setupTestBed({ order_id: '4' });
+    fixture.detectChanges();
+    expect(mockPaymentsApi.getPayment).toHaveBeenCalledOnceWith(payment.id);
+    expect(fixture.nativeElement.textContent).toContain('Payment confirmed');
+    fixture.destroy();
+  });
+
+  it('does not poll a missing order or show an unrelated session payment', fakeAsync(() => {
+    sessionStorage.setItem(LAST_PAYMENT_ATTEMPT_STORAGE_KEY, 'att-unrelated');
+    mockPaymentsApi.listPayments.and.returnValue(of({ data: [basePayment], meta: {page: 1, page_size: 100, total: 1} }));
+    const fixture = setupTestBed({ order_id: '3' });
+    fixture.detectChanges();
+    tick(15000);
+    expect(mockPaymentsApi.getPayment).not.toHaveBeenCalled();
+    expect(mockPaymentsApi.listPayments).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.textContent).toContain('No payment record');
+    fixture.destroy();
+  }));
+
+  it('stops polling on a 404 after a pending response', fakeAsync(() => {
+    mockPaymentsApi.getPayment.and.returnValues(of(basePayment), throwError(() => new PaymentsApiError(404, 'not found')));
+    const fixture = setupTestBed({ attempt: basePayment.id });
+    fixture.detectChanges();
+    tick(3000);
+    fixture.detectChanges();
+    tick(15000);
+    expect(mockPaymentsApi.getPayment).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.textContent).toContain("We couldn't find that payment record.");
+    fixture.destroy();
+  }));
+
+  it('labels simulated successes and does not offer an expired payment retry', () => {
+    mockPaymentsApi.getPayment.and.returnValue(of({ ...basePayment, provider: 'local_mock', status: 'EXPIRED' }));
+    const fixture = setupTestBed({ attempt: basePayment.id });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Local test mode');
+    expect(fixture.nativeElement.textContent).toContain('This payment session expired');
+    expect(fixture.nativeElement.textContent).not.toContain('Try payment again');
     fixture.destroy();
   });
 });

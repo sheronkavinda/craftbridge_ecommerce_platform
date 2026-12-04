@@ -138,9 +138,13 @@ func (s *Service) GetOrderReceipt(ctx context.Context, actor Actor, orderID stri
 	}
 
 	items := make([]ReceiptLineItem, 0)
+	var subtotal, shipping, tax *int64
 	if s.orderSummaries != nil {
-		if summary, sumErr := s.orderSummaries.GetOrderSummary(ctx, paid.OrderID); sumErr == nil && len(summary.Items) > 0 {
-			items = summary.Items
+		if summary, sumErr := s.orderSummaries.GetOrderSummary(ctx, paid.OrderID); sumErr == nil {
+			if len(summary.Items) > 0 {
+				items = summary.Items
+			}
+			subtotal, shipping, tax = summary.SubtotalCents, summary.ShippingCents, summary.TaxCents
 		}
 	}
 
@@ -180,6 +184,9 @@ func (s *Service) GetOrderReceipt(ctx context.Context, actor Actor, orderID stri
 		Amount:            FormatCentsDecimal(stored.AmountCents),
 		Currency:          stored.Currency,
 		Items:             items,
+		SubtotalCents:     subtotal,
+		ShippingCents:     shipping,
+		TaxCents:          tax,
 		RefundedCents:     refundedCents,
 		NetPaidCents:      netPaidCents,
 		Status:            status,

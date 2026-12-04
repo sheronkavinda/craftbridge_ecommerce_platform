@@ -1,3 +1,4 @@
+import { Header } from '../../../shared/components/header/header';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -6,7 +7,7 @@ import { AccountApiService } from '../account-api.service';
 @Component({
   standalone: true,
   selector: 'app-forgot-password',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [Header, ReactiveFormsModule, RouterLink],
   templateUrl: './forgot-password.component.html',
 })
 export class ForgotPasswordComponent {

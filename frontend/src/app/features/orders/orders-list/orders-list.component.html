@@ -1,9 +1,8 @@
 <app-account-shell activeItem="orders">
   <section class="space-y-6">
     <div>
-      <h1 class="font-serif-display text-3xl sm:text-4xl font-bold text-navy tracking-tight">
-        My Orders
-      </h1>
+      <p class="cb-final-eyebrow">YOUR CRAFTBRIDGE ACCOUNT</p>
+<h1 class="font-serif-display text-3xl sm:text-4xl font-bold text-navy tracking-tight">My <em>orders.</em></h1>
       <p class="mt-1 text-sm text-ink-secondary">
         Track your artisan orders, payment status, and shipments.
       </p>
@@ -49,6 +48,12 @@
         </a>
       </div>
     } @else {
+      <div class="cb-final-filters" aria-label="Filter orders">
+        @for (filter of orderFilters; track filter) {
+          <button type="button" [class.selected]="orderFilter() === filter" [attr.aria-pressed]="orderFilter() === filter" (click)="orderFilter.set(filter)">{{ filter === 'all' ? 'All orders' : formatOrderStatus(filter) }}</button>
+        }
+      </div>
+      @if (visibleOrders().length === 0) { <p class="cb-final-empty">No orders match this filter.</p> }
       <!-- Desktop table -->
       <div class="hidden md:block rounded-2xl border border-line bg-surface shadow-xs overflow-hidden">
         <table class="w-full text-left text-sm">
@@ -63,7 +68,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            @for (order of orders(); track order.id) {
+            @for (order of visibleOrders(); track order.id) {
               <tr data-testid="orders-table-row" class="hover:bg-cream/40 transition-colors">
                 <td class="px-5 py-4 font-bold text-navy">Order #{{ order.id }}</td>
                 <td class="px-5 py-4 text-ink-secondary">
@@ -105,7 +110,7 @@
 
       <!-- Mobile cards -->
       <div class="md:hidden space-y-3">
-        @for (order of orders(); track order.id) {
+        @for (order of visibleOrders(); track order.id) {
           <article
             data-testid="orders-mobile-card"
             class="rounded-2xl border border-line bg-surface p-4 shadow-xs space-y-3"

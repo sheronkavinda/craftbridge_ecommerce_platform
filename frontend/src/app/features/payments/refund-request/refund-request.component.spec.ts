@@ -1,4 +1,7 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AuthService } from '../../../core/auth/auth.service';
+import { CartCountService } from '../../../core/cart/cart-count.service';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { BuyerPayment, BuyerRefund } from '../payments.models';
@@ -87,6 +90,8 @@ describe('RefundRequestComponent', () => {
       imports: [RefundRequestComponent],
       providers: [
         provideRouter([]),
+        { provide: AuthService, useValue: { isLoggedIn: () => true, role: () => 'buyer' } },
+        { provide: CartCountService, useValue: { count: signal<number | null>(2), refresh: () => {} } },
         { provide: PaymentsApiService, useValue: mockPaymentsApi },
         {
           provide: AccountApiService,

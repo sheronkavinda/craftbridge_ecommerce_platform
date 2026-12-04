@@ -1,3 +1,4 @@
+import { Header } from '../../../shared/components/header/header';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -6,7 +7,7 @@ import { AccountApiService } from '../account-api.service';
 @Component({
   standalone: true,
   selector: 'app-reset-password',
-  imports: [ReactiveFormsModule],
+  imports: [Header, ReactiveFormsModule],
   templateUrl: './reset-password.component.html',
 })
 export class ResetPasswordComponent {

@@ -134,8 +134,8 @@ describe('PaymentsApiService', () => {
     expect(actual).toEqual(mockReceipt);
   });
 
-  it('downloadReceipt fetches the HTML blob and builds filename receipt-<receipt_number>.html on the client', () => {
-    const htmlBlob = new Blob(['<html>Receipt</html>'], { type: 'text/html' });
+  it('downloadReceipt fetches the PDF blob and builds filename receipt-<receipt_number>.pdf on the client', () => {
+    const pdfBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
     let result: DownloadedReceipt | undefined;
 
     service.downloadReceipt('order-001', 'RCP-20261115-A1B2C3').subscribe((res) => {
@@ -147,11 +147,11 @@ describe('PaymentsApiService', () => {
     );
     expect(req.request.method).toBe('GET');
     expect(req.request.responseType).toBe('blob');
-    req.flush(htmlBlob);
+    req.flush(pdfBlob);
 
     expect(result).toBeDefined();
-    expect(result!.filename).toBe('receipt-RCP-20261115-A1B2C3.html');
-    expect(result!.blob.size).toBe(htmlBlob.size);
+    expect(result!.filename).toBe('receipt-RCP-20261115-A1B2C3.pdf');
+    expect(result!.blob.size).toBe(pdfBlob.size);
   });
 
   it('createRefundRequest sends Idempotency-Key header and distinguishes HTTP 201 (replayed=false) vs HTTP 200 (replayed=true)', () => {

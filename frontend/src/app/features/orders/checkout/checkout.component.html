@@ -1,389 +1,91 @@
 <app-header />
-
-<main class="min-h-screen bg-cream text-ink font-sans">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
-    <!-- Page header + Step indicator -->
-    <div class="mb-7">
-      <h1 class="font-serif-display text-3xl sm:text-4xl font-bold text-navy tracking-tight">
-        Checkout
-      </h1>
-      <p class="mt-1 text-sm text-ink-secondary">
-        Complete your purchase from our Sri Lankan artisan community.
-      </p>
-
-      <nav aria-label="Checkout progress" class="mt-6 max-w-xl">
-        <ol class="flex items-center justify-between text-xs font-semibold">
-          <li class="flex items-center gap-2 text-terracotta">
-            <span class="inline-flex w-7 h-7 rounded-full bg-terracotta text-white items-center justify-center">
-              1
-            </span>
-            <a routerLink="/cart" class="hover:underline">Cart</a>
-          </li>
-          <li class="flex-1 h-px bg-terracotta/40 mx-3" aria-hidden="true"></li>
-          <li class="flex items-center gap-2 text-navy" aria-current="step">
-            <span class="inline-flex w-7 h-7 rounded-full border-2 border-navy bg-surface text-navy items-center justify-center">
-              2
-            </span>
-            <span>Checkout</span>
-          </li>
-          <li class="flex-1 h-px bg-line mx-3" aria-hidden="true"></li>
-          <li class="flex items-center gap-2 text-ink-secondary">
-            <span class="inline-flex w-7 h-7 rounded-full border border-line bg-surface items-center justify-center">
-              3
-            </span>
-            <span>Payment</span>
-          </li>
-        </ol>
-      </nav>
-    </div>
-
-    @if (loading()) {
-      <div
-        role="status"
-        data-testid="checkout-loading"
-        class="rounded-2xl border border-line bg-surface p-8 text-center text-sm text-ink-secondary"
-      >
-        Loading checkout&hellip;
-      </div>
-    } @else if (loadError()) {
-      <div
-        role="alert"
-        data-testid="checkout-load-error"
-        class="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-900"
-      >
-        <p class="text-sm font-medium">{{ loadError() }}</p>
-        <button
-          type="button"
-          (click)="loadCheckoutData()"
-          class="mt-4 inline-flex items-center justify-center rounded-xl bg-terracotta hover:bg-terracotta-700 text-white text-sm font-semibold px-5 py-2.5 cursor-pointer"
-        >
-          Retry
-        </button>
-      </div>
-    } @else {
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Left column: Saved addresses + Add new address -->
-        <div class="lg:col-span-7 space-y-6">
-          <section class="rounded-2xl border border-line bg-surface p-6 shadow-xs">
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div>
-                <h2 class="text-lg font-bold text-navy">Shipping Address</h2>
-                <p class="text-xs text-ink-secondary">
-                  We currently ship to addresses in the United States only.
-                </p>
-              </div>
-              <button
-                type="button"
-                data-testid="toggle-new-address-btn"
-                (click)="toggleNewAddressForm()"
-                class="text-xs font-semibold text-terracotta hover:underline cursor-pointer"
-              >
-                {{ showNewAddressForm() ? 'Cancel new address' : '+ Add new address' }}
-              </button>
-            </div>
-
-            @if (addresses().length > 0) {
-              <div class="space-y-3" role="radiogroup" aria-label="Saved shipping addresses">
-                @for (addr of addresses(); track addr.id) {
-                  <label
-                    data-testid="saved-address-option"
-                    class="flex items-start gap-3 rounded-xl border p-4 cursor-pointer transition-colors"
-                    [class]="
-                      selectedAddressId() === addr.id
-                        ? 'border-terracotta bg-terracotta-100/40'
-                        : 'border-line bg-cream/40 hover:bg-cream'
-                    "
-                  >
-                    <input
-                      type="radio"
-                      name="shippingAddress"
-                      [value]="addr.id"
-                      [checked]="selectedAddressId() === addr.id"
-                      (change)="selectAddress(addr.id)"
-                      class="mt-1 accent-terracotta"
-                    />
-                    <div class="text-sm min-w-0">
-                      <div class="flex items-center gap-2 font-semibold text-navy">
-                        <span>{{ addr.full_name }}</span>
-                        @if (addr.label) {
-                          <span class="rounded-full bg-cream-100 border border-line px-2 py-0.5 text-[11px] font-medium text-ink-secondary">
-                            {{ addr.label }}
-                          </span>
-                        }
-                        @if (addr.is_default) {
-                          <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
-                            Default
-                          </span>
-                        }
-                      </div>
-                      <p class="mt-1 text-xs text-ink-secondary">
-                        {{ addr.address_line1 }}@if (addr.address_line2) {, {{ addr.address_line2 }}}
-                      </p>
-                      <p class="text-xs text-ink-secondary">
-                        {{ addr.city }}, {{ addr.state }} {{ addr.postal_code }} · {{ addr.country_code }}
-                      </p>
-                      @if (addr.phone) {
-                        <p class="mt-0.5 text-xs text-ink-secondary">{{ addr.phone }}</p>
-                      }
-                    </div>
-                  </label>
-                }
-              </div>
+<main class="checkout-page">
+  <nav class="crumb" aria-label="Breadcrumb"><a routerLink="/">Home</a><span>/</span><a routerLink="/cart">Cart</a><span>/</span><span aria-current="page">Checkout</span></nav>
+  <header class="page-heading">
+    <div><p class="eyebrow">THE FINAL DETAILS</p><h1>Make it <em>yours.</em></h1><p>Choose your shipping address and review your order before payment.</p></div>
+    <a class="btn secondary" routerLink="/cart">← Back to cart</a>
+  </header>
+  <nav class="steps" aria-label="Checkout progress">
+    <a routerLink="/cart" class="step done"><span aria-hidden="true">✓</span> Cart</a><i aria-hidden="true"></i>
+    <div class="step active" aria-current="step"><span>2</span> Checkout</div><i aria-hidden="true"></i>
+    <div class="step"><span>3</span> Payment</div>
+  </nav>
+  @if (loading()) {
+    <div class="panel state" role="status" data-testid="checkout-loading">Loading checkout…</div>
+  } @else if (loadError()) {
+    <div class="panel state" role="alert" data-testid="checkout-load-error"><h2>Checkout unavailable</h2><p>{{ loadError() }}</p><button class="btn primary" type="button" (click)="loadCheckoutData()">Try again</button></div>
+  } @else if (items().length) {
+    <div class="checkout-grid">
+      <div class="left">
+        <section class="panel" aria-labelledby="shipping-title">
+          <header class="section-head"><div><p class="eyebrow">01 / DELIVERY</p><h2 id="shipping-title">Shipping address</h2><p>Delivery is currently available to United States addresses only.</p></div>
+            @if (addresses().length || !showNewAddressForm()) {
+              <button type="button" class="btn secondary small" data-testid="toggle-new-address-btn" [disabled]="savingAddress() || submittingCheckout() || createdOrderId() !== null" (click)="toggleNewAddressForm()">{{ showNewAddressForm() ? 'Cancel new address' : '+ Add new address' }}</button>
             }
-
-            @if (showNewAddressForm()) {
-              <form
-                [formGroup]="addressForm"
-                (ngSubmit)="saveNewAddress()"
-                data-testid="new-address-form"
-                class="mt-5 pt-5 border-t border-line space-y-4"
-              >
-                <h3 class="text-sm font-bold text-navy">New U.S. Shipping Address</h3>
-
-                @if (addressError()) {
-                  <div
-                    role="alert"
-                    class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900"
-                  >
-                    {{ addressError() }}
-                  </div>
-                }
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <label class="block text-xs font-semibold text-ink">
-                    Full name *
-                    <input
-                      type="text"
-                      formControlName="full_name"
-                      placeholder="Olivia Reed"
-                      class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                    />
-                  </label>
-                  <label class="block text-xs font-semibold text-ink">
-                    Phone number
-                    <input
-                      type="tel"
-                      formControlName="phone"
-                      placeholder="+1 (512) 555-0187"
-                      class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                    />
-                  </label>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <label class="sm:col-span-2 block text-xs font-semibold text-ink">
-                    Street address *
-                    <input
-                      type="text"
-                      formControlName="address_line1"
-                      placeholder="123 Barton Springs Rd"
-                      class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                    />
-                  </label>
-                  <label class="block text-xs font-semibold text-ink">
-                    Apartment / suite
-                    <input
-                      type="text"
-                      formControlName="address_line2"
-                      placeholder="Apt 4B"
-                      class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                    />
-                  </label>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <label class="block text-xs font-semibold text-ink">
-                    City *
-                    <input
-                      type="text"
-                      formControlName="city"
-                      placeholder="Austin"
-                      class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                    />
-                  </label>
-                  <label class="block text-xs font-semibold text-ink">
-                    State *
-                    <input
-                      type="text"
-                      formControlName="state"
-                      placeholder="TX"
-                      class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                    />
-                  </label>
-                  <label class="block text-xs font-semibold text-ink">
-                    ZIP code *
-                    <input
-                      type="text"
-                      formControlName="postal_code"
-                      placeholder="78701"
-                      class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                    />
-                  </label>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                  <label class="block text-xs font-semibold text-ink">
-                    Country
-                    <input
-                      type="text"
-                      value="United States (US)"
-                      disabled
-                      class="mt-1 w-full rounded-lg border border-line bg-cream-100 px-3 py-2 text-sm text-ink-secondary cursor-not-allowed"
-                    />
-                  </label>
-                  <label class="block text-xs font-semibold text-ink">
-                    Address label
-                    <input
-                      type="text"
-                      formControlName="label"
-                      placeholder="Home"
-                      class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                    />
-                  </label>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <label class="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
-                    <input type="checkbox" formControlName="is_default" class="accent-terracotta" />
-                    <span>Set as default shipping address</span>
-                  </label>
-
-                  <button
-                    type="submit"
-                    data-testid="save-address-btn"
-                    [disabled]="savingAddress()"
-                    class="inline-flex items-center justify-center rounded-xl bg-navy hover:bg-navy/90 disabled:opacity-50 text-white text-xs font-semibold px-4 py-2.5 cursor-pointer"
-                  >
-                    {{ savingAddress() ? 'Saving…' : 'Save & use this address' }}
-                  </button>
-                </div>
-              </form>
-            }
-
-            <div class="mt-5 rounded-xl bg-amber-50/80 border border-amber-200 px-4 py-3 text-xs text-amber-950">
-              <p class="font-semibold">U.S. Customs &amp; Duties</p>
-              <p class="mt-0.5">
-                Import duties may apply. Any applicable duties are the buyer's responsibility.
-              </p>
-            </div>
-          </section>
-        </div>
-
-        <!-- Right column: Order Summary -->
-        <aside class="lg:col-span-5">
-          <div class="rounded-2xl border border-line bg-surface p-6 shadow-xs space-y-5">
-            <div class="flex items-center justify-between border-b border-line pb-3">
-              <h2 class="font-serif-display text-xl font-bold text-navy">
-                Order Summary ({{ itemCount() }} {{ itemCount() === 1 ? 'item' : 'items' }})
-              </h2>
-              <a
-                routerLink="/cart"
-                class="text-xs font-semibold text-terracotta hover:underline"
-              >
-                Edit Cart
-              </a>
-            </div>
-
-            <div class="space-y-4">
-              @for (group of shopGroups(); track group.shopId) {
-                <div class="space-y-2.5">
-                  <p class="text-xs font-bold uppercase tracking-wider text-ink-secondary">
-                    {{ group.shopName }}
-                  </p>
-                  @for (item of group.items; track item.id) {
-                    <div class="flex items-center justify-between gap-3 text-sm">
-                      <div class="flex items-center gap-3 min-w-0">
-                        <div
-                          class="w-11 h-11 rounded-lg bg-cream-100 border border-line flex items-center justify-center shrink-0 text-[10px] font-semibold text-ink-secondary"
-                          aria-hidden="true"
-                        >
-                          Craft
-                        </div>
-                        <div class="min-w-0">
-                          <p class="font-semibold text-navy truncate">{{ item.title }}</p>
-                          <p class="text-xs text-ink-secondary">Qty: {{ item.quantity }}</p>
-                        </div>
-                      </div>
-                      <span class="font-semibold text-navy shrink-0">
-                        {{ item.line_total_cents | money: currency() }}
-                      </span>
-                    </div>
-                  }
-                </div>
+          </header>
+          @if (addressMessage()) { <p class="notice success" role="status">{{ addressMessage() }}</p> }
+          @if (addresses().length) {
+            <fieldset class="saved-addresses" [disabled]="savingAddress() || submittingCheckout() || createdOrderId() !== null"><legend>Saved addresses</legend>
+              @for (addr of addresses(); track addr.id) {
+                <label class="address-card" [class.selected]="selectedAddressId() === addr.id && !showNewAddressForm()">
+                  <input type="radio" name="shippingAddress" [value]="addr.id" [checked]="selectedAddressId() === addr.id && !showNewAddressForm()" [disabled]="addr.country_code !== 'US'" (change)="selectAddress(addr.id)" data-testid="saved-address-option" />
+                  <span class="address-copy"><strong>{{ addr.full_name }}</strong><span class="tags">@if (addr.label) { <span>{{ addr.label }}</span> } @if (addr.is_default) { <span>Default</span> }</span><span>{{ addr.address_line1 }}@if (addr.address_line2) {, {{ addr.address_line2 }}}</span><span>{{ addr.city }}, {{ addr.state }} {{ addr.postal_code }} · {{ addr.country_code }}</span>@if (addr.phone) { <span>{{ addr.phone }}</span> } @if (addr.country_code !== 'US') { <span class="error-text">Not eligible for U.S. delivery.</span> }</span>
+                </label>
               }
-            </div>
-
-            <dl class="border-t border-line pt-4 space-y-2 text-sm">
-              <div class="flex items-center justify-between">
-                <dt class="text-ink-secondary">
-                  Merchandise ({{ itemCount() }} {{ itemCount() === 1 ? 'item' : 'items' }})
-                </dt>
-                <dd class="font-semibold text-ink" data-testid="checkout-subtotal">
-                  {{ subtotalCents() | money: currency() }}
-                </dd>
-              </div>
-              <div class="flex items-center justify-between">
-                <dt class="text-ink-secondary">Shipping</dt>
-                <dd class="text-xs text-ink-secondary">Calculated when order is created</dd>
-              </div>
-            </dl>
-
-            @if (checkoutError()) {
-              <div
-                role="alert"
-                data-testid="checkout-error-alert"
-                class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-900"
-              >
-                {{ checkoutError() }}
-              </div>
-            }
-
-            <button
-              type="button"
-              data-testid="continue-to-payhere-checkout-btn"
-              [disabled]="!canSubmitCheckout()"
-              (click)="submitCheckout()"
-              class="w-full inline-flex items-center justify-center rounded-xl bg-terracotta hover:bg-terracotta-700 disabled:bg-stone-300 disabled:text-stone-600 text-white font-semibold text-sm px-6 py-3.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer disabled:cursor-not-allowed"
-            >
-              {{ submittingCheckout() ? 'Creating order…' : 'Continue to PayHere →' }}
-            </button>
-
-            <p class="text-center text-xs text-ink-secondary">
-              Hosted payment · PayHere Sandbox
-            </p>
-
-            <div class="rounded-xl bg-cream-100 border border-line p-4 space-y-3 text-xs text-ink-secondary">
-              <p class="font-semibold text-navy">Please Note</p>
-
-              <label class="flex items-start gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  data-testid="return-policy-checkbox"
-                  [checked]="returnPolicyAccepted()"
-                  (change)="onReturnPolicyChange($any($event.target).checked)"
-                  class="mt-0.5 accent-terracotta"
-                />
-                <span>
-                  I understand and agree to the CraftBridge Return Policy (30 days). Items must be unused and in original condition.
-                </span>
-              </label>
-
-              <label class="flex items-start gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  data-testid="customs-checkbox"
-                  [checked]="customsAccepted()"
-                  (change)="onCustomsChange($any($event.target).checked)"
-                  class="mt-0.5 accent-terracotta"
-                />
-                <span>
-                  I acknowledge the U.S. customs and import duties notice above.
-                </span>
-              </label>
-            </div>
-          </div>
-        </aside>
+            </fieldset>
+          }
+          @if (showNewAddressForm()) {
+            <form [formGroup]="addressForm" (ngSubmit)="saveNewAddress()" data-testid="new-address-form" class="address-form" novalidate>
+              <fieldset [disabled]="savingAddress() || submittingCheckout() || createdOrderId() !== null">
+                <legend>New U.S. shipping address</legend><p class="muted">Fields marked * are required.</p>
+                @if (addressError()) { <p role="alert" class="notice error">{{ addressError() }}</p> }
+                <div class="form-grid two">
+                  <label>Full name *<input formControlName="full_name" autocomplete="shipping name" required placeholder="Recipient name" [attr.aria-invalid]="addressForm.controls.full_name.touched && addressForm.controls.full_name.invalid"/>@if (addressForm.controls.full_name.touched && addressForm.controls.full_name.invalid) {<span class="error-text">Enter the recipient's name.</span>}</label>
+                  <label>Phone number <span class="optional">(optional)</span><input type="tel" formControlName="phone" autocomplete="shipping tel" placeholder="+1 555 000 0000" /></label>
+                </div>
+                <div class="form-grid street">
+                  <label>Street address *<input formControlName="address_line1" autocomplete="shipping address-line1" required placeholder="Street and house number" [attr.aria-invalid]="addressForm.controls.address_line1.touched && addressForm.controls.address_line1.invalid"/>@if (addressForm.controls.address_line1.touched && addressForm.controls.address_line1.invalid) {<span class="error-text">Enter a street address.</span>}</label>
+                  <label>Apartment / suite <span class="optional">(optional)</span><input formControlName="address_line2" autocomplete="shipping address-line2" placeholder="Apartment or unit" /></label>
+                </div>
+                <div class="form-grid three">
+                  <label>City *<input formControlName="city" autocomplete="shipping address-level2" required [attr.aria-invalid]="addressForm.controls.city.touched && addressForm.controls.city.invalid"/>@if (addressForm.controls.city.touched && addressForm.controls.city.invalid) {<span class="error-text">Enter a city.</span>}</label>
+                  <label>State *<input formControlName="state" autocomplete="shipping address-level1" required placeholder="e.g. TX" [attr.aria-invalid]="addressForm.controls.state.touched && addressForm.controls.state.invalid"/>@if (addressForm.controls.state.touched && addressForm.controls.state.invalid) {<span class="error-text">Enter a state.</span>}</label>
+                  <label>ZIP code *<input formControlName="postal_code" autocomplete="shipping postal-code" required [attr.aria-invalid]="addressForm.controls.postal_code.touched && addressForm.controls.postal_code.invalid"/>@if (addressForm.controls.postal_code.touched && addressForm.controls.postal_code.invalid) {<span class="error-text">Enter a ZIP code.</span>}</label>
+                </div>
+                <div class="form-grid two"><label>Country<input value="United States (US)" readonly aria-readonly="true" /></label><label>Address label<input formControlName="label" placeholder="Home, Work…" /></label></div>
+                <div class="form-actions"><label class="check"><input type="checkbox" formControlName="is_default"/>Set as default shipping address</label><button type="submit" class="btn primary" [disabled]="savingAddress() || submittingCheckout() || createdOrderId() !== null">{{ savingAddress() ? 'Saving address…' : 'Save & use this address' }}</button></div>
+              </fieldset>
+            </form>
+          }
+          @if (selectedAddress() && !showNewAddressForm()) { <p class="notice success">✓ Shipping address selected.</p> }
+          <div class="customs"><strong>U.S. customs & duties</strong><p>Import duties may apply. Any applicable duties are the buyer's responsibility.</p></div>
+        </section>
+        <section class="panel payment-info"><p class="eyebrow">02 / PAYMENT</p><h2>Payment method</h2><div class="pay-method"><span class="pay-mark">P</span><div><strong>PayHere</strong><p>Hosted payment page · Sandbox (test mode)</p></div><span class="pay-selected">Selected</span></div><p class="muted">After your order is created, review the final amount on the payment page before continuing to PayHere. The final shipping charges and order total are determined by the server.</p></section>
       </div>
-    }
-  </div>
+      <aside class="panel summary" aria-labelledby="summary-title">
+        <header class="section-head"><div><p class="eyebrow">03 / REVIEW</p><h2 id="summary-title">Order summary</h2><p>{{ itemCount() }} {{ itemCount() === 1 ? 'item' : 'items' }} from {{ shopGroups().length }} {{ shopGroups().length === 1 ? 'artisan' : 'artisans' }}</p></div><a class="text-link" routerLink="/cart">Edit cart →</a></header>
+        @for (group of shopGroups(); track group.shopId) {
+          <section class="shop-group"><h3>{{ group.shopName }}</h3>
+            @for (item of group.items; track item.id) {
+              <div class="order-row"><a class="photo" [routerLink]="['/products',item.product_id]" [attr.aria-label]="'View '+item.title">
+                @if (photos()[item.product_id]; as src) {<img [src]="src" [alt]="item.title" (error)="imageFailed(item.product_id)" loading="lazy"/>} @else {<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 6"/></svg>}
+              </a><div class="item-copy"><a [routerLink]="['/products',item.product_id]">{{ item.title }}</a><small>Qty: {{ item.quantity }}</small>@if (!item.is_available || item.quantity > item.available_qty) {<small class="error-text">Unavailable — edit cart</small>}</div><strong class="line-total">{{ item.line_total_cents | money:currency() }}</strong></div>
+            }
+          </section>
+        }
+        <dl class="totals"><div><dt>Merchandise ({{ itemCount() }})</dt><dd data-testid="checkout-subtotal">{{ subtotalCents() | money:currency() }}</dd></div><div><dt>Shipping</dt><dd>Calculated at order creation</dd></div><div class="subtotal"><dt>Item subtotal</dt><dd>{{ subtotalCents() | money:currency() }}</dd></div></dl>
+        <p class="muted">Final order total includes shipping. Review the amount before completing payment.</p>
+        <fieldset class="acknowledgements" [disabled]="submittingCheckout() || createdOrderId() !== null"><legend>Before you continue</legend>
+          <label class="check"><input type="checkbox" data-testid="return-policy-checkbox" [checked]="returnPolicyAccepted()" (change)="onReturnPolicyChange($any($event.target).checked)"/><span>I agree to the CraftBridge Return Policy (30 days). Items must be unused and in original condition.</span></label>
+          <label class="check"><input type="checkbox" data-testid="customs-checkbox" [checked]="customsAccepted()" (change)="onCustomsChange($any($event.target).checked)"/><span>I acknowledge the U.S. customs and import duties notice.</span></label>
+        </fieldset>
+        @if (checkoutError()) {<p class="notice error" role="alert" data-testid="checkout-error-alert">{{ checkoutError() }}</p>}
+        @if (paymentHint()) {<p class="notice hint" role="status" id="payment-hint">{{ paymentHint() }}</p>}
+        @if (createdOrderId() !== null) {<a class="btn primary pay-button" [routerLink]="['/payments/redirect', createdOrderId()]">Open payment for your order →</a>} @else {
+        <button class="btn primary pay-button" type="button" data-testid="continue-to-payhere-checkout-btn" [disabled]="!canSubmitCheckout()" [attr.aria-describedby]="paymentHint() ? 'payment-hint' : null" (click)="submitCheckout()">{{ submittingCheckout() ? 'Creating order…' : 'Continue to PayHere →' }}</button>
+        }
+        <p class="payment-caption">Hosted payment · PayHere Sandbox</p>
+      </aside>
+    </div>
+  } @else {<div class="panel state"><h2>Your cart is empty.</h2><a routerLink="/shop" class="btn primary">Continue shopping →</a></div>}
 </main>

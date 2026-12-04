@@ -1,3 +1,4 @@
+import { Header } from '../../../shared/components/header/header';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -7,7 +8,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 @Component({
   standalone: true,
   selector: 'app-register',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [Header, ReactiveFormsModule, RouterLink],
   templateUrl: './register.component.html',
   styleUrl: './register.component.scss',
 })

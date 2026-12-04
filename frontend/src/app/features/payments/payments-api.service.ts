@@ -217,10 +217,12 @@ export class PaymentsApiService {
         responseType: 'blob',
       })
       .pipe(
-        map((blob) => ({
-          blob,
-          filename: `receipt-${receiptNumber}.html`,
-        })),
+        map((blob) => {
+          if (blob.type.split(';')[0].trim().toLowerCase() !== 'application/pdf') {
+            throw new Error('The receipt endpoint did not return a PDF.');
+          }
+          return { blob, filename: `receipt-${receiptNumber}.pdf` };
+        }),
         catchError((err) => this.handleError(err)),
       );
   }

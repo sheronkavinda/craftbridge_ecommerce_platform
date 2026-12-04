@@ -36,12 +36,11 @@
         <div class="mt-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
             <div class="flex flex-wrap items-center gap-3">
-              <h1
+              <p class="cb-final-eyebrow">YOUR CRAFTBRIDGE ACCOUNT</p>
+<h1
                 data-testid="order-detail-heading"
                 class="font-serif-display text-3xl sm:text-4xl font-bold text-navy tracking-tight"
-              >
-                Order #{{ ord.id }}
-              </h1>
+              >Order <em>#{{ ord.id }}</em></h1>
               <span
                 data-testid="order-detail-status"
                 class="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold"
@@ -250,7 +249,7 @@
         <!-- Payment -->
         <section class="rounded-2xl border border-line bg-surface p-5 shadow-xs space-y-2 text-xs">
           <h2 class="text-sm font-bold text-navy">Payment</h2>
-          <p class="font-semibold text-ink">PayHere Sandbox</p>
+          <a class="cb-final-link" [routerLink]="['/payments/result']" [queryParams]="{order_id: ord.id}">View payment status →</a>
           <p class="text-ink-secondary">
             Status: <strong class="text-ink">{{ formatStatusLabel(ord.payment_status) }}</strong>
           </p>

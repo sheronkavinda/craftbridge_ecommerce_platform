@@ -1,4 +1,7 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AuthService } from '../../../core/auth/auth.service';
+import { CartCountService } from '../../../core/cart/cart-count.service';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { BuyerPayment } from '../payments.models';
@@ -56,6 +59,8 @@ describe('PaymentHistoryComponent', () => {
       imports: [PaymentHistoryComponent],
       providers: [
         provideRouter([]),
+        { provide: AuthService, useValue: { isLoggedIn: () => true, role: () => 'buyer' } },
+        { provide: CartCountService, useValue: { count: signal<number | null>(2), refresh: () => {} } },
         { provide: PaymentsApiService, useValue: mockPaymentsApi },
         {
           provide: AccountApiService,
@@ -109,6 +114,14 @@ describe('PaymentHistoryComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="action-check-status"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="action-pay-now"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="action-try-again"]')).toBeTruthy();
+  });
+
+  it('labels local mock payments as simulated and omits the shipping notice', () => {
+    mockPaymentsApi.listPayments.and.returnValue(of({ data: [{ ...samplePayments[0], provider: 'local_mock' }], meta: { page: 1, page_size: 10, total: 1 } }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Local mock — test only');
+    expect(fixture.nativeElement.textContent).toContain('Simulated paid');
+    expect(fixture.nativeElement.querySelector('[data-testid="shipping-info-card"]')).toBeNull();
   });
 
   it('updates query string and requests filtered status when a filter tab is clicked', () => {

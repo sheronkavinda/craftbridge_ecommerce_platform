@@ -1,205 +1,66 @@
-
 <app-header />
-
-<main class="min-h-screen bg-[#FAF9F6]">
-  <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-
-    <!-- Breadcrumb -->
-    <nav aria-label="Breadcrumb" class="mb-8 text-sm text-gray-500">
-      <a routerLink="/" class="hover:text-orange-700">Home</a>
-      <span class="mx-2">/</span>
-      <span class="font-medium text-gray-900">My Wishlist</span>
-    </nav>
-
-    <div class="grid gap-10 lg:grid-cols-[240px_1fr]">
-
-      <!-- Account Sidebar -->
-      <aside>
-        <div class="rounded-2xl border border-gray-200 bg-white p-6">
-          <h2 class="mb-5 text-lg font-semibold text-gray-900">
-            My Account
-          </h2>
-
-          <nav aria-label="Account navigation" class="space-y-2 text-sm">
-            <div class="rounded-lg px-4 py-3 text-gray-500">
-              Account Overview
-            </div>
-
-            <div class="rounded-lg px-4 py-3 text-gray-500">
-              My Orders
-            </div>
-
-            <a
-              routerLink="/wishlist"
-              aria-current="page"
-              class="block rounded-lg bg-orange-50 px-4 py-3 font-semibold text-orange-700"
-            >
-              My Wishlist
-            </a>
-
-            <div class="rounded-lg px-4 py-3 text-gray-500">
-              Account Settings
-            </div>
-          </nav>
+<main class="wishlist-page">
+  <nav class="crumb" aria-label="Breadcrumb"><a routerLink="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Wishlist</span></nav>
+  <header class="page-heading">
+    <div><p class="eyebrow">YOUR FAVORITES</p><h1>Pieces worth <em>keeping.</em></h1><p>Save the handmade creations you love and come back to them anytime.</p></div>
+    <a class="button secondary" routerLink="/shop">Continue shopping <span aria-hidden="true">→</span></a>
+  </header>
+  <div class="workspace">
+    <aside class="account-panel">
+      <h2>My account</h2>
+      <nav aria-label="Account navigation">
+        <a routerLink="/account/profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg> My profile</a>
+        <a routerLink="/orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10"/></svg> My orders</a>
+        <a routerLink="/wishlist" class="active" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg> My wishlist</a>
+        <a routerLink="/account/addresses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> Addresses</a>
+      </nav>
+    </aside>
+    <section class="collection" aria-label="Saved products" [attr.aria-busy]="loading()">
+      @if (loading()) {
+        <div class="state" role="status"><span class="spinner" aria-hidden="true"></span><h2>Loading your wishlist</h2><p>Finding your saved pieces…</p></div>
+      } @else if (!signedIn()) {
+        <div class="state"><span class="state-icon" aria-hidden="true">♡</span><h2>Keep your favorite pieces close.</h2><p>Sign in to see the products you have saved.</p><a class="button primary" routerLink="/login">Sign in</a></div>
+      } @else if (error()) {
+        <div class="state" role="alert"><h2>Unable to load wishlist</h2><p>{{ error() }}</p><button class="button primary" type="button" (click)="loadWishlist()">Try again</button></div>
+      } @else {
+        <header class="collection-heading"><div><h2>Saved products</h2><p>{{ items().length }} {{ items().length === 1 ? 'piece' : 'pieces' }} saved</p></div><a class="text-link" routerLink="/cart">View cart →</a></header>
+        <div aria-live="polite" aria-atomic="true">
+          @if (notice()) { <div class="notice" [class.error]="noticeError()">{{ notice() }} @if (!noticeError() && added().size) { <a routerLink="/cart">View cart →</a> }</div> }
         </div>
-      </aside>
-
-      <!-- Wishlist Content -->
-      <section>
-        <div class="mb-8">
-          <p class="mb-2 text-sm font-semibold uppercase tracking-widest text-orange-700">
-            Your Favorites
-          </p>
-
-          <h1 class="text-3xl font-bold text-gray-900 sm:text-4xl">
-            Your saved finds
-          </h1>
-
-          <p class="mt-3 text-gray-600">
-            Keep your favorite handmade treasures in one place.
-          </p>
-        </div>
-
-        <!-- Loading -->
-        @if (loading()) {
-          <div
-            role="status"
-            class="rounded-2xl border border-gray-200 bg-white p-12 text-center"
-          >
-            <div
-              class="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-orange-700"
-            ></div>
-
-            <p class="mt-5 text-gray-600">
-              Loading your wishlist...
-            </p>
-          </div>
+        @if (hasDetailErrors()) { <div class="notice error">Some product details could not be loaded. <button type="button" class="text-link" [disabled]="pending().size > 0" (click)="loadWishlist()">Retry</button></div> }
+        @if (!items().length) {
+          <div class="state empty"><span class="state-icon" aria-hidden="true">♡</span><p class="eyebrow">MAKE IT YOURS</p><h2>Your wishlist is waiting.</h2><p>Explore our collections and tap the heart on a product to save it here.</p><a class="button primary" routerLink="/shop">Discover handmade pieces →</a></div>
         } @else {
-
-          <!-- Error -->
-          @if (error()) {
-            <div
-              role="alert"
-              class="mb-6 rounded-2xl border border-red-200 bg-red-50 p-6"
-            >
-              <p class="text-sm text-red-700">
-                {{ error() }}
-              </p>
-
-              <button
-                type="button"
-                (click)="loadWishlist()"
-                class="mt-4 rounded-lg bg-white px-5 py-2 text-sm font-semibold text-red-700 ring-1 ring-red-200 hover:bg-red-100"
-              >
-                Try Again
-              </button>
-            </div>
-          }
-
-          <!-- Empty Wishlist -->
-          @if (!error() && items().length === 0) {
-            <div class="rounded-3xl border border-gray-200 bg-white px-6 py-20 text-center">
-
-              <div class="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-orange-50">
-                <svg
-                  class="h-10 w-10 text-orange-600"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z"
-                  />
-                </svg>
-              </div>
-
-              <h2 class="text-2xl font-bold text-gray-900">
-                Your wishlist is waiting
-              </h2>
-
-              <p class="mx-auto mt-4 max-w-md text-gray-600">
-                You haven't saved any products yet.
-                Explore unique handmade creations and save the ones you love.
-              </p>
-
-              <a
-                routerLink="/shop"
-                class="mt-8 inline-flex items-center justify-center rounded-xl bg-orange-700 px-8 py-3 font-semibold text-white transition hover:bg-orange-800"
-              >
-                Explore Handmade Products
-              </a>
-            </div>
-          }
-
-          <!-- Saved Products -->
-          @if (items().length > 0) {
-            <div class="mb-5 flex items-center justify-between gap-4">
-              <h2 class="text-lg font-semibold text-gray-900">
-                Saved Products
-              </h2>
-
-              <span class="text-sm text-gray-500">
-                {{ items().length }} items
-              </span>
-            </div>
-
-            <div class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-              @for (item of items(); track item.id) {
-                <article class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition hover:shadow-md">
-
-                  <div class="mb-5 flex h-28 items-center justify-center rounded-xl bg-orange-50">
-                    <svg
-                      class="h-12 w-12 text-orange-300"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z"
-                      />
-                    </svg>
+          <div class="cards">
+            @for (row of visible(); track row.id) {
+              <article class="saved-card">
+                @if (row.product; as p) {
+                  <a class="photo" [routerLink]="['/products', row.id]" [attr.aria-label]="'View ' + p.title">
+                    @if (row.image) { <img [src]="row.image" [alt]="p.title" loading="lazy" (error)="imageFailed(row.id)" /> } @else { <span class="photo-fallback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg>{{ row.imageError ? 'Image unavailable' : 'No photograph yet' }}</span> }
+                  </a>
+                  <div class="card-body"><p class="maker">{{ p.shop_name }}</p><h3><a [routerLink]="['/products',row.id]">{{ p.title }}</a></h3><p class="price">{{ p.currency }} {{ (p.price_cents / 100).toFixed(2) }}</p>
+                    <p class="stock" [class.out]="p.available_qty <= 0"><span aria-hidden="true"></span>{{ p.available_qty > 0 ? (p.available_qty + ' in stock') : 'Out of stock' }}</p>
+                    <div class="actions">
+                      @if (added().has(row.id)) { <a class="button secondary" routerLink="/cart">View cart →</a> }
+                      @else { <button class="button primary" type="button" [disabled]="p.available_qty <= 0 || pending().has(row.id)" (click)="addToCart(row)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 3h3l3 13h11l3-9H6"/><circle cx="9" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg>{{ pending().get(row.id) === 'cart' ? 'Adding…' : 'Add to cart' }}</button> }
+                      <a class="button secondary" [routerLink]="['/products',row.id]">View product</a>
+                    </div>
+                    <button type="button" class="remove" [disabled]="pending().has(row.id)" (click)="removeItem(row)" [attr.aria-label]="'Remove ' + p.title + ' from wishlist'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></svg>{{ pending().get(row.id) === 'remove' ? 'Removing…' : 'Remove from wishlist' }}</button>
                   </div>
-
-                  <p class="text-xs font-semibold uppercase tracking-wider text-orange-700">
-                    Saved Product
-                  </p>
-
-                  <p class="mt-2 break-all text-sm text-gray-500">
-                    Product ID: {{ item.productId }}
-                  </p>
-
-                  <div class="mt-6 flex flex-wrap gap-3">
-                    <a
-                      [routerLink]="['/products', item.productId]"
-                      class="inline-flex items-center justify-center rounded-lg bg-orange-700 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-800"
-                    >
-                      View Product
-                    </a>
-
-                    <button
-                      type="button"
-                      (click)="removeItem(item.productId)"
-                      [disabled]="removingId() !== null"
-                      class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                      [attr.aria-label]="'Remove product ' + item.productId + ' from wishlist'"
-                    >
-                      {{ removingId() === item.productId ? 'Removing...' : 'Remove' }}
-                    </button>
+                } @else {
+                  <div class="photo unavailable"><span class="state-icon" aria-hidden="true">♡</span></div>
+                  <div class="card-body"><h3>{{ row.state === 'unavailable' ? 'Product no longer available' : 'Product details unavailable' }}</h3><p class="maker">{{ row.state === 'unavailable' ? 'This saved piece is no longer listed.' : 'We could not load this saved piece. Try again.' }}</p>
+                    @if (row.state === 'error') { <button class="button secondary" type="button" [disabled]="pending().size > 0" (click)="loadWishlist()">Retry details</button> }
+                    <button type="button" class="remove" [disabled]="pending().has(row.id)" (click)="removeItem(row)">{{ pending().get(row.id) === 'remove' ? 'Removing…' : 'Remove from wishlist' }}</button>
                   </div>
-                </article>
-              }
-            </div>
-          }
+                }
+              </article>
+            }
+          </div>
+          @if (totalPages() > 1) { <nav class="pagination" aria-label="Wishlist pages"><span>Showing {{ first() }}–{{ last() }} of {{ items().length }}</span><div><button class="button secondary" type="button" [disabled]="page() === 1" (click)="setPage(page()-1)">← Previous</button><span>Page {{ page() }} of {{ totalPages() }}</span><button class="button secondary" type="button" [disabled]="page() === totalPages()" (click)="setPage(page()+1)">Next →</button></div></nav> }
         }
-      </section>
-    </div>
+      }
+    </section>
   </div>
+  <section class="discover"><div><p class="eyebrow">KEEP EXPLORING</p><h2>Find more pieces to love.</h2><p>Explore the collections of independent makers on CraftBridge.</p></div><a routerLink="/shop" class="button primary">Discover more →</a></section>
 </main>

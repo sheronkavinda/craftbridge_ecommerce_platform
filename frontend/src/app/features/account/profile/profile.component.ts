@@ -1,3 +1,4 @@
+import { AccountShellComponent } from '../../payments/shared/account-shell/account-shell.component';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -7,7 +8,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 @Component({
   standalone: true,
   selector: 'app-profile',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [AccountShellComponent, ReactiveFormsModule, RouterLink],
   templateUrl: './profile.component.html',
 })
 export class ProfileComponent implements OnInit {

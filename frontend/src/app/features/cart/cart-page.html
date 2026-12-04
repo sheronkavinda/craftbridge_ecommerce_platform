@@ -1,0 +1,57 @@
+<app-header />
+<main class="cart-page">
+  <nav class="crumb" aria-label="Breadcrumb"><a routerLink="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Cart</span></nav>
+  <header class="page-head">
+    <div><p class="eyebrow">YOUR SHOPPING BAG</p><h1>Good things <em>to keep.</em></h1>
+      @if (!loading() && !error()) { <p data-testid="cart-subtitle">{{ itemCount() }} {{ itemCount() === 1 ? 'item' : 'items' }} from {{ shopGroups().length }} {{ shopGroups().length === 1 ? 'artisan' : 'artisans' }}</p> }
+      @else { <p>Review your handmade finds before checking out.</p> }
+    </div>
+    <a routerLink="/shop" class="btn outline">Continue shopping <span aria-hidden="true">→</span></a>
+  </header>
+  @if (message()) { <p role="status" class="notice success">{{ message() }}</p> }
+  @if (loading()) { <section class="panel state" role="status" data-testid="cart-loading">Loading your cart…</section> }
+  @else if (error()) {
+    <section class="panel state" role="alert" data-testid="cart-error"><h2>{{ signInRequired() ? 'Welcome back.' : 'Unable to load your cart' }}</h2><p>{{ error() }}</p>
+      @if (signInRequired()) { <a routerLink="/login" data-testid="cart-signin-link" class="btn primary">Sign in</a> }
+      @else { <button type="button" class="btn primary" (click)="loadCart()">Try again</button> }
+    </section>
+  } @else if (!items().length) {
+    <section class="panel state" data-testid="cart-empty"><div class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l2 14H3L5 7Z M8 9V6a4 4 0 0 1 8 0v3"/></svg></div><h2>Your cart is empty.</h2><p>Find something handmade that feels right for you.</p><a class="btn primary" routerLink="/shop">Explore handmade products →</a><a class="text-link" routerLink="/wishlist">View your wishlist</a></section>
+  } @else {
+    @if (actionError()) { <div class="notice warning" role="alert" data-testid="cart-action-error">{{ actionError() }} <button type="button" class="text-link" (click)="loadCart()">Refresh cart</button></div> }
+    <div class="cart-layout">
+      <section class="items-area" aria-label="Cart items" [attr.aria-busy]="updatingItemId() !== null">
+        <div class="collection-head"><h2>Your items</h2><span>{{ items().length }} {{ items().length === 1 ? 'product' : 'products' }}</span></div>
+        @for (group of shopGroups(); track group.shopId) {
+          <section class="panel shop-group" data-testid="cart-shop-group">
+            <header class="shop-head"><div class="shop-id"><span class="shop-avatar" aria-hidden="true">{{ group.shopName.charAt(0).toUpperCase() }}</span><div><h3>{{ group.shopName }}</h3><p>Independent artisan shop</p></div></div><span class="stock" [class.bad]="!group.allAvailable">{{ group.allAvailable ? 'In stock' : 'Check availability' }}</span></header>
+            @for (item of group.items; track item.id) {
+              <article class="item" data-testid="cart-item-row">
+                <a class="photo" [routerLink]="['/products',item.product_id]" [attr.aria-label]="'View ' + item.title">
+                  @if (images().get(item.product_id); as src) { <img [src]="src" [alt]="item.title" loading="lazy" (error)="imageFailed(item.product_id)" /> }
+                  @else { <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg> }
+                </a>
+                <div class="item-info"><h4><a [routerLink]="['/products',item.product_id]">{{ item.title }}</a></h4><p>{{ item.unit_price_cents | money: currency() }} each</p>
+                  @if (!item.is_available || item.quantity > maxQuantity(item)) { <p class="stock bad" data-testid="cart-item-unavailable">{{ item.quantity > maxQuantity(item) && maxQuantity(item) > 0 ? 'Only ' + maxQuantity(item) + ' available' : 'Unavailable' }}</p> }
+                  @else { <p class="stock">{{ item.available_qty }} in stock</p> }
+                  @if (item.quantity > maxQuantity(item) && maxQuantity(item) > 0) { <button class="text-link" type="button" [disabled]="stale() || updatingItemId() !== null" (click)="changeQuantity(item,maxQuantity(item))">Adjust to {{ maxQuantity(item) }}</button> }
+                </div>
+                <div class="item-actions"><div class="qty" role="group" [attr.aria-label]="'Quantity for ' + item.title"><button type="button" data-testid="cart-qty-decrease" [attr.aria-label]="'Decrease quantity for ' + item.title" [disabled]="stale() || updatingItemId() !== null || item.quantity <= 1 || item.quantity - 1 > maxQuantity(item)" (click)="changeQuantity(item,item.quantity-1)">−</button><span data-testid="cart-qty-value">{{ item.quantity }}</span><button type="button" data-testid="cart-qty-increase" [attr.aria-label]="'Increase quantity for ' + item.title" [disabled]="stale() || updatingItemId() !== null || !item.is_available || item.quantity >= maxQuantity(item)" (click)="changeQuantity(item,item.quantity+1)">+</button></div><strong class="line-total" data-testid="cart-line-total">{{ item.line_total_cents | money: currency() }}</strong><button type="button" class="remove" [attr.aria-label]="'Remove ' + item.title" [disabled]="stale() || updatingItemId() !== null" data-testid="cart-remove-item" (click)="removeItem(item)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7"/></svg> Remove</button>@if (updatingItemId() === item.id) { <span class="working" role="status">Updating…</span> }</div>
+              </article>
+            }
+          </section>
+        }
+        <a class="text-link" routerLink="/shop">← Continue shopping</a>
+      </section>
+      <aside class="summary-area" aria-label="Order summary">
+        <section class="panel summary"><p class="eyebrow">REVIEW YOUR BAG</p><h2>Order summary</h2><dl><div><dt>Merchandise ({{ itemCount() }} items)</dt><dd data-testid="cart-subtotal">{{ subtotalCents() | money: currency() }}</dd></div><div><dt>Shipping</dt><dd>At checkout</dd></div></dl><div class="total"><span>Item subtotal</span><strong data-testid="cart-total">{{ subtotalCents() | money: currency() }}</strong></div><p class="muted">Shipping and final order total are calculated at checkout.</p>
+          <button class="btn primary checkout" type="button" data-testid="proceed-to-checkout-btn" [disabled]="!canProceedToCheckout()" (click)="proceedToCheckout()">Proceed to checkout <span aria-hidden="true">→</span></button>
+          @if (hasUnavailableItems()) { <p class="warning-text">Adjust or remove unavailable items to continue.</p> }
+          @if (stale()) { <p class="warning-text">Refresh your cart to continue.</p> }
+          <a class="text-link wishlist-link" routerLink="/wishlist">View your wishlist</a>
+        </section>
+        <section class="panel delivery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h12v12H2z M14 9h4l4 4v4h-8"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg><div><h3>Delivery information</h3><p>Currently shipping to United States addresses only. Delivery charges depend on the artisan and are calculated at checkout.</p></div></section>
+      </aside>
+    </div>
+  }
+</main>

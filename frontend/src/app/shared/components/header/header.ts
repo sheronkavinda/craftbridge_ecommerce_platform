@@ -1,6 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, IsActiveMatchOptions } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { CartCountService } from '../../../core/cart/cart-count.service';
 import { AuthService } from '../../../core/auth/auth.service';
 
 @Component({
@@ -10,7 +11,10 @@ import { AuthService } from '../../../core/auth/auth.service';
   templateUrl: './header.html',
   styleUrl: './header.scss',
 })
-export class Header {
+export class Header implements OnInit {
+  private readonly cartCounter = inject(CartCountService);
+  readonly cartCount = this.cartCounter.count;
+  ngOnInit(): void { this.cartCounter.refresh(); }
   readonly auth = inject(AuthService);
   readonly menuOpen = signal(false);
 

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AccountShellComponent } from '../../payments/shared/account-shell/account-shell.component';
 import { MoneyPipe } from '../../payments/shared/money.pipe';
@@ -19,6 +19,9 @@ export class OrdersListComponent implements OnInit {
   readonly loading = signal<boolean>(true);
   readonly error = signal<string>('');
   readonly orders = signal<OrderSummary[]>([]);
+  readonly orderFilters = ['all', 'pending_payment', 'processing', 'completed', 'cancelled', 'expired'];
+  readonly orderFilter = signal('all');
+  readonly visibleOrders = computed(() => this.orders().filter(o => this.orderFilter() === 'all' || o.status.toLowerCase() === this.orderFilter()));
 
   ngOnInit(): void {
     this.loadOrders();

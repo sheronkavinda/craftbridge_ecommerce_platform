@@ -61,6 +61,9 @@ export interface ReceiptView {
   amount: string;
   currency: string;
   items: ReceiptItem[];
+  subtotal_cents?: number;
+  shipping_cents?: number;
+  tax_cents?: number;
   refunded_cents: number;
   net_paid_cents: number;
   status: string;

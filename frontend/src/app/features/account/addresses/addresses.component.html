@@ -1,13 +1,13 @@
-<main class="mx-auto min-h-[calc(100vh-82px)] max-w-5xl px-6 py-12">
-  <nav class="mb-6 flex gap-5 text-sm">
-    <a routerLink="/account/profile" class="text-[#526071]">Profile</a>
-    <a routerLink="/account/addresses" class="font-semibold text-[#B6502C]">Addresses</a>
-  </nav>
+<app-account-shell activeItem="addresses">
+<section class="cb-final-account">
+
   @if (message) { <p role="status" class="mb-5 text-sm text-green-700">{{ message }}</p> }
   @if (error) { <p role="alert" class="mb-5 text-sm text-red-700">{{ error }}</p> }
   <div class="grid gap-8 lg:grid-cols-[1fr_1fr]">
     <section>
-      <h1 class="font-serif text-3xl font-bold text-[#14213A]">Delivery addresses</h1>
+      <p class="cb-final-eyebrow">YOUR CRAFTBRIDGE ACCOUNT</p>
+<h1 class="font-serif text-3xl font-bold text-[#14213A]">Delivery <em>addresses.</em></h1>
+      <p class="cb-final-description">Manage saved addresses. Checkout currently supports U.S. delivery only.</p>
       @if (loading) {
         <p role="status" class="mt-4 text-sm text-[#526071]">Loading your saved addresses...</p>
       } @else {
@@ -74,4 +74,5 @@
       </div>
     </form>
   </div>
-</main>
+</section>
+</app-account-shell>

@@ -1,5 +1,8 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { CartCountService } from '../../../../core/cart/cart-count.service';
+import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AccountApiService } from '../../../account/account-api.service';
 import { AccountShellComponent } from './account-shell.component';
@@ -24,6 +27,8 @@ describe('AccountShellComponent', () => {
       imports: [AccountShellComponent],
       providers: [
         provideRouter([]),
+        { provide: AuthService, useValue: { isLoggedIn: () => true, role: () => 'buyer', logout: () => of(void 0) } },
+        { provide: CartCountService, useValue: { count: signal<number | null>(2), refresh: () => {} } },
         { provide: AccountApiService, useValue: mockAccountApi },
       ],
     }).compileComponents();
@@ -35,7 +40,7 @@ describe('AccountShellComponent', () => {
     localStorage.clear();
   });
 
-  it('renders the navy top bar and real user name, email, and initials from profile in the sidebar', () => {
+  it('renders the shared header and real user name, email, and initials from profile in the sidebar', () => {
     fixture.detectChanges();
 
     const nameEl = fixture.nativeElement.querySelector(
@@ -49,7 +54,11 @@ describe('AccountShellComponent', () => {
     expect(nameEl?.textContent).not.toContain('Ruwan Fernando');
     expect(emailEl?.textContent?.trim()).toBe('nimali@example.com');
     expect(fixture.componentInstance.initials()).toBe('NP');
-    expect(fixture.nativeElement.textContent).toContain('Global Handmade Marketplace');
+    const header = fixture.nativeElement.querySelector('[data-testid="account-topbar"] app-header') as HTMLElement;
+    expect(header).toBeTruthy();
+    expect(header.textContent).toContain('CraftBridge');
+    expect(header.querySelector('a[href="/shop"]')).toBeTruthy();
+    expect(header.querySelector('a[href="/cart"]')?.getAttribute('aria-label')).toContain('2 items');
   });
 
   it('falls back to localStorage user_name and hides email when profile lookup fails', () => {
@@ -94,8 +103,21 @@ describe('AccountShellComponent', () => {
       '[data-testid="account-nav-item"][data-nav-id="payments"]',
     ) as HTMLAnchorElement;
     expect(activeEl.getAttribute('aria-current')).toBe('page');
-    expect(activeEl.className).toContain('bg-terracotta-100');
+    expect(activeEl.className).toContain('bg-[#EDE5D8]');
     expect(fixture.nativeElement.textContent).toContain('Sign Out');
+    expect(fixture.nativeElement.querySelector('[data-nav-id="addresses"]')?.getAttribute('href')).toBe('/account/addresses');
+    expect(fixture.nativeElement.querySelector('[data-nav-id="settings"]')?.getAttribute('href')).toBe('/account/profile');
+    expect(fixture.nativeElement.querySelector('[data-nav-id="notifications"]')?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('signs out using the real auth service contract and navigates to login', () => {
+    const auth = TestBed.inject(AuthService);
+    const logout = spyOn(auth, 'logout').and.returnValue(of(void 0));
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.returnValue(Promise.resolve(true));
+    fixture.detectChanges();
+    fixture.componentInstance.signOut();
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/login']);
   });
 
   it('shows the U.S.-only shipping info card only when showShippingInfo is true', () => {

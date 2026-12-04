@@ -150,7 +150,11 @@ export class PaymentHistoryComponent implements OnInit {
   }
 
   formatMethod(provider: string | null | undefined): string {
-    return formatProviderLabel(provider);
+    return this.isMock(provider) ? 'Local mock — test only' : formatProviderLabel(provider);
+  }
+
+  isMock(provider: string | null | undefined): boolean {
+    return (provider ?? '').trim().toLowerCase() === 'local_mock';
   }
 
   private syncQueryParams(): void {
