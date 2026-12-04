@@ -25,12 +25,12 @@
     <div class="space-y-6">
       <!-- Breadcrumb + Header -->
       <div>
-        <nav aria-label="Breadcrumb" class="text-xs text-ink-secondary flex items-center gap-1.5">
+        <nav aria-label="Breadcrumb" class="text-xs text-ink-secondary flex items-center gap-1.5" data-testid="seller-order-breadcrumb">
           <a routerLink="/seller/orders" class="hover:text-terracotta font-medium">Orders</a>
           <span aria-hidden="true">&gt;</span>
-          <span>#{{ o.order_id }}</span>
+          <span>Order #{{ o.order_id }}</span>
           <span aria-hidden="true">&gt;</span>
-          <span class="font-semibold text-ink">#{{ o.id }}</span>
+          <span class="font-semibold text-ink">Suborder #{{ o.id }}</span>
         </nav>
 
         <div class="mt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -49,22 +49,56 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5">
-            <span
-              data-testid="seller-order-payment-chip"
-              class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-900 px-3.5 py-1 text-xs font-semibold"
-            >
-              {{ formatLabel(o.payment_status) }}
-            </span>
-            <span
-              data-testid="seller-order-status-chip"
-              class="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold"
-              [class]="statusClasses(o.status)"
-            >
-              {{ formatLabel(o.status) }}
-            </span>
+            @if (isFullyRefunded()) {
+              <span
+                data-testid="seller-order-payment-chip"
+                class="inline-flex items-center rounded-full bg-slate-200 text-slate-800 px-3.5 py-1 text-xs font-semibold"
+              >
+                Refunded
+              </span>
+              <span
+                data-testid="seller-order-status-chip"
+                class="inline-flex items-center rounded-full bg-slate-200 text-slate-800 px-3.5 py-1 text-xs font-semibold"
+              >
+                Refunded
+              </span>
+            } @else {
+              <span
+                data-testid="seller-order-payment-chip"
+                class="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold"
+                [class]="isPartiallyRefunded() ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'"
+              >
+                {{ isPartiallyRefunded() ? 'Partially refunded' : formatLabel(o.payment_status) }}
+              </span>
+              <span
+                data-testid="seller-order-status-chip"
+                class="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold"
+                [class]="statusClasses(o.status)"
+              >
+                {{ formatLabel(o.status) }}
+              </span>
+            }
           </div>
         </div>
       </div>
+
+      @if (isFullyRefunded()) {
+        <div
+          role="status"
+          data-testid="seller-refunded-banner"
+          class="rounded-xl border border-slate-300 bg-slate-100 px-4 py-3 text-sm font-medium text-slate-800"
+        >
+          This order was refunded; shipping is disabled.
+        </div>
+      } @else if (isPartiallyRefunded()) {
+        <div
+          role="status"
+          data-testid="seller-partial-refund-warning"
+          class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs sm:text-sm font-medium text-amber-900"
+        >
+          Partial refund issued ({{ refundedCents() | money: (o.currency || 'USD') }}). Remaining items can still be shipped.
+        </div>
+      }
 
       @if (submitSuccess()) {
         <div
@@ -156,55 +190,27 @@
             </dl>
           </section>
 
-          <!-- Shipment details / Mark as shipped form -->
+          <!-- Shipment details -->
           <section class="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">
             <h2 class="text-base font-bold text-navy">Shipment details</h2>
 
-            <form [formGroup]="shipmentForm" (ngSubmit)="markAsShipped()" class="space-y-4">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label class="block text-xs font-semibold text-ink">
-                  Carrier *
-                  <select
-                    formControlName="carrier"
-                    data-testid="carrier-select"
-                    class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                  >
-                    @for (c of carrierOptions; track c) {
-                      <option [value]="c">{{ c }}</option>
-                    }
-                  </select>
-                </label>
-
-                <label class="block text-xs font-semibold text-ink">
-                  Tracking number *
-                  <input
-                    type="text"
-                    formControlName="tracking_number"
-                    data-testid="tracking-number-input"
-                    placeholder="LK123456789"
-                    class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                  />
-                </label>
-              </div>
-
-              <label class="block text-xs font-semibold text-ink">
-                Dispatch note (optional)
-                <input
-                  type="text"
-                  formControlName="note"
-                  placeholder="Dispatched via air mail"
-                  class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                />
-              </label>
-
-              <button
-                type="submit"
-                data-testid="mark-shipped-btn"
-                [disabled]="!canMarkAsShipped() || shipmentForm.invalid"
-                class="w-full inline-flex items-center justify-center rounded-xl bg-terracotta hover:bg-terracotta-700 disabled:bg-stone-300 disabled:text-stone-600 text-white font-semibold text-sm px-6 py-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer disabled:cursor-not-allowed"
-              >
-                {{ submitting() ? 'Updating shipment…' : 'Mark as shipped' }}
-              </button>
+            @if (isShippedOrDelivered()) {
+              <dl class="space-y-2 text-sm" data-testid="shipment-readonly-summary">
+                <div class="flex items-center justify-between">
+                  <dt class="text-ink-secondary">Carrier</dt>
+                  <dd class="font-semibold text-navy">{{ o.carrier || '—' }}</dd>
+                </div>
+                <div class="flex items-center justify-between">
+                  <dt class="text-ink-secondary">Tracking number</dt>
+                  <dd class="font-mono font-semibold text-navy">{{ o.tracking_number || '—' }}</dd>
+                </div>
+                @if (o.shipped_at) {
+                  <div class="flex items-center justify-between">
+                    <dt class="text-ink-secondary">Shipped date</dt>
+                    <dd class="text-ink">{{ o.shipped_at | date: 'MMM d, y, h:mm a' }}</dd>
+                  </div>
+                }
+              </dl>
 
               @if (canMarkAsDelivered()) {
                 <button
@@ -217,7 +223,57 @@
                   Mark as delivered
                 </button>
               }
-            </form>
+            } @else {
+              <form [formGroup]="shipmentForm" (ngSubmit)="markAsShipped()" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label class="block text-xs font-semibold text-ink">
+                    Carrier *
+                    <select
+                      formControlName="carrier"
+                      data-testid="carrier-select"
+                      [attr.disabled]="isFullyRefunded() ? true : null"
+                      class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:bg-cream-100"
+                    >
+                      @for (c of carrierOptions; track c) {
+                        <option [value]="c">{{ c }}</option>
+                      }
+                    </select>
+                  </label>
+
+                  <label class="block text-xs font-semibold text-ink">
+                    Tracking number *
+                    <input
+                      type="text"
+                      formControlName="tracking_number"
+                      data-testid="tracking-number-input"
+                      [readonly]="isFullyRefunded()"
+                      placeholder="LK123456789"
+                      class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring read-only:bg-cream-100"
+                    />
+                  </label>
+                </div>
+
+                <label class="block text-xs font-semibold text-ink">
+                  Dispatch note (optional)
+                  <input
+                    type="text"
+                    formControlName="note"
+                    [readonly]="isFullyRefunded()"
+                    placeholder="Dispatched via air mail"
+                    class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring read-only:bg-cream-100"
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  data-testid="mark-shipped-btn"
+                  [disabled]="!canMarkAsShipped() || shipmentForm.invalid"
+                  class="w-full inline-flex items-center justify-center rounded-xl bg-terracotta hover:bg-terracotta-700 disabled:bg-stone-300 disabled:text-stone-600 text-white font-semibold text-sm px-6 py-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {{ submitting() ? 'Updating shipment…' : 'Mark as shipped' }}
+                </button>
+              </form>
+            }
           </section>
         </div>
 

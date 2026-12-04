@@ -72,9 +72,25 @@ export class SellerOrderDetail implements OnInit {
     return (o.subtotal_cents || 0) + (o.shipping_cents || 0);
   });
 
+  readonly refundedCents = computed<number>(() => this.order()?.refunded_cents ?? 0);
+
+  readonly isFullyRefunded = computed<boolean>(() => {
+    const total = this.suborderTotalCents();
+    return total > 0 && this.refundedCents() >= total;
+  });
+
+  readonly isPartiallyRefunded = computed<boolean>(
+    () => !this.isFullyRefunded() && this.refundedCents() > 0,
+  );
+
+  readonly isShippedOrDelivered = computed<boolean>(() => {
+    const st = (this.order()?.status ?? '').toLowerCase();
+    return st === 'shipped' || st === 'delivered';
+  });
+
   readonly canMarkAsShipped = computed<boolean>(() => {
     const o = this.order();
-    if (!o) {
+    if (!o || this.isFullyRefunded()) {
       return false;
     }
     return (
@@ -86,7 +102,7 @@ export class SellerOrderDetail implements OnInit {
 
   readonly canMarkAsDelivered = computed<boolean>(() => {
     const o = this.order();
-    if (!o) {
+    if (!o || this.isFullyRefunded()) {
       return false;
     }
     return (

@@ -79,6 +79,7 @@ export interface SellerOrder {
   shop_name: string;
   subtotal_cents: number;
   shipping_cents: number;
+  refunded_cents?: number;
   currency: string;
   status: 'pending_payment' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | string;
   payment_status: 'pending' | 'paid' | 'failed' | string;
