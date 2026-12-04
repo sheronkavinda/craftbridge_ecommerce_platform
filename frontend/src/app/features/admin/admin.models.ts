@@ -4,6 +4,23 @@ export interface ApiResponse<T> {
   message?: string;
 }
 
+export interface AdminOrderSummary {
+  id: number;
+  status: string;
+  payment_status: string;
+  grand_total_cents: number;
+  currency: string;
+  created_at: string;
+  seller_order_count: number;
+}
+
+export interface AdminOrderPage {
+  items: AdminOrderSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface UserSummary {
   id: string;
   name: string;

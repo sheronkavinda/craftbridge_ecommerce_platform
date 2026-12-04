@@ -21,6 +21,7 @@ export class AdminLayoutComponent {
     { label: 'Dashboard', route: '/admin/dashboard' },
     { label: 'Seller applications', route: '/admin/seller-approvals' },
     { label: 'Users', route: '/admin/users' },
+    { label: 'Orders', route: '/admin/orders' },
     { label: 'Categories', route: '/admin/categories' },
     { label: 'Refunds', route: '/admin/refunds' },
     { label: 'Reports', route: '/admin/reports' },

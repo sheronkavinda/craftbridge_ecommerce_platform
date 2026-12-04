@@ -9,10 +9,11 @@ All paths below start with `/api/v1`. `RequireAdminRole()` protects the admin, r
 | Method | Path | Behavior |
 | --- | --- | --- |
 | GET | `/admin/dashboard` | Counts, revenue summary, recent audit activity |
+| GET | `/admin/orders` | Read-only parent order list with filtered pagination |
 | GET | `/admin/users` | List and filter users |
 | PATCH, PUT | `/admin/users/:id/status`, `/admin/users/:id/roles` | Change user status or role |
 | GET | `/admin/sellers`, `/admin/sellers/applications` | List seller applications |
-| PATCH, PUT | `/admin/sellers/:id/status` | Legacy M06 seller status handler; schema alignment remains open |
+| PATCH, PUT | `/admin/sellers/:id/status` | Legacy M06 handler delegates approve/reject to M02; shop suspension returns 400 |
 | GET | `/admin/refunds` | List refund requests |
 | PATCH, PUT | `/admin/refunds/:id/status` | Reject a pending refund only; approval or processing here returns 400 |
 | POST | `/admin/refunds/:id/approve` | M05 provider-backed approval, including retry of an approved request |
@@ -27,7 +28,11 @@ All paths below start with `/api/v1`. `RequireAdminRole()` protects the admin, r
 | POST | `/audit/logs` | Create an entry with actor and request ID bound to the verified admin context |
 | POST | `/admin/payments/reconcile` | M05 payment reconciliation, admin only |
 
-M02 also exposes `POST /admin/seller-applications/:id/decision`. The Angular seller approval action uses that route for approve and reject. There are no M06 Admin Orders or product/review moderation routes yet.
+M02 also exposes `POST /admin/seller-applications/:id/decision`. The Angular seller approval action uses that route for approve and reject. Product/review moderation routes are still absent.
+
+### Admin Orders list
+
+`GET /admin/orders` is admin-only and delegates to the order module's read-only service and repository. Optional query parameters are `status` (`pending_payment`, `processing`, `completed`, `cancelled`, `expired`), `payment_status` (`pending`, `paid`, `failed`), `limit` (1–200, default 50), and `offset` (non-negative, default 0). Status filters are case-insensitive. Invalid values return HTTP 400. Results sort by `created_at DESC, id DESC`. The response is `{ "data": { "items": [...], "total": 0, "limit": 50, "offset": 0 } }`; each item has `id`, `status`, `payment_status`, `grand_total_cents`, `currency`, `created_at`, and `seller_order_count`. `total` uses the same filters as `items`. The list omits addresses and contact details. Each row represents one parent order, regardless of how many seller suborders it contains. The Angular page is `/admin/orders` under `adminGuard`.
 
 ## Report accounting
 
@@ -43,7 +48,6 @@ From `backend`, run `go build ./...`, `go vet ./...`, and `go test ./...`. From 
 
 ## Remaining work
 
-- Align M06 admin user, seller, category, and dashboard SQL with migrations `001` and `010` in a separate PR.
-- Add Admin Orders and product/review moderation after their owning modules define the APIs.
+- Add Admin Order detail and product/review moderation after their owning modules define the APIs.
 - Make audit writes reliable and cover seller, catalog, and fulfilment mutations.
 - Add admin E2E coverage, CI, Docker, a complete OpenAPI description, and an admin seed if the team requires one. The older `06_admin_reporting_audit.md` refers to a seed file that is not present.
