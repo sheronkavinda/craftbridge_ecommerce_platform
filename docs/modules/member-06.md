@@ -10,6 +10,7 @@ All paths below start with `/api/v1`. `RequireAdminRole()` protects the admin, r
 | --- | --- | --- |
 | GET | `/admin/dashboard` | Counts, revenue summary, recent audit activity |
 | GET | `/admin/orders` | Read-only parent order list with filtered pagination |
+| GET | `/admin/orders/:id` | Read-only order, seller items, shipments, payment, and refund history |
 | GET | `/admin/products/pending` | Pending product moderation queue, `limit` 1–100 (default 20), `offset` non-negative |
 | POST | `/admin/products/:id/decision` | Approve, reject with reason, or archive an eligible listing |
 | GET | `/admin/users` | List and filter users |
@@ -43,6 +44,12 @@ The admin page `/admin/product-moderation` lists pending products with shop, cat
 `GET /admin/orders` is admin-only and delegates to the order module's read-only service and repository. Optional query parameters are `status` (`pending_payment`, `processing`, `completed`, `cancelled`, `expired`), `payment_status` (`pending`, `paid`, `failed`), `limit` (1–200, default 50), and `offset` (non-negative, default 0). Status filters are case-insensitive. Invalid values return HTTP 400. Results sort by `created_at DESC, id DESC`. The response is `{ "data": { "items": [...], "total": 0, "limit": 50, "offset": 0 } }`; each item has `id`, `status`, `payment_status`, `grand_total_cents`, `currency`, `created_at`, and `seller_order_count`. `total` uses the same filters as `items`. The list omits addresses and contact details. Each row represents one parent order, regardless of how many seller suborders it contains. The Angular page is `/admin/orders` under `adminGuard`.
 
 ## Report accounting
+
+### Admin Order Details
+
+`GET /admin/orders/:id` returns HTTP 400 for a non-positive or non-numeric ID and 404 for a missing order. It is protected by the existing admin role middleware. The response is `{data:{id,status,payment_status,subtotal_cents,shipping_total_cents,grand_total_cents,currency,created_at,seller_orders,payment}}`. Each seller order includes shop name, fulfilment status, merchandise and shipping cents, optional shipment status, carrier and tracking reference, and items with stored title and price snapshots. `payment` includes provider reference when present, captured amount, completed refund total, net captured amount, remaining refundable amount, and refund history (`id`, amount cents, status, reason, date). Addresses, contacts, and gateway payloads are excluded. The Angular page is `/admin/orders/:id`; the list carries status, payment status, and offset query parameters through the details link and Back to Orders link.
+
+The latest successful payment attempt supplies captured cents and reference. Only `COMPLETED` refunds reduce net captured cents. Remaining refundable cents reserve every non-`REJECTED` request, matching M05 eligibility, and become zero outside the configured refund window or for `local_mock` payments. Amounts use integer cents and support legacy decimal refund rows.
 
 `payment_attempts` with `status = 'SUCCESS'` provide platform gross payments. Capture date is `completed_at`, then `updated_at`, then `created_at`. Only `refunds.status = 'COMPLETED'` reduces revenue; refund date is `completed_at`, then `updated_at`, then `created_at`. All sums use integer cents, with `refunds.amount` converted to cents only when a legacy row has zero `amount_cents`. Existing JSON money fields remain major currency units (USD in the current migrations). `start_date` and `end_date` are inclusive UTC calendar days.
 

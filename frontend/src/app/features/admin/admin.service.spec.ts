@@ -48,6 +48,13 @@ describe('AdminService', () => {
     req.flush({ data: { items: [{ id: 42, status: 'processing', payment_status: 'paid', grand_total_cents: 3000, currency: 'USD', created_at: '2026-12-01T10:00:00Z', seller_order_count: 2 }], total: 1, limit: 20, offset: 40 } });
   });
 
+  it('loads a single admin order detail without query filters', () => {
+    service.getOrderDetail(42).subscribe((detail) => expect(detail.id).toBe(42));
+    const req = httpMock.expectOne(`${baseUrl}/admin/orders/42`);
+    expect(req.request.method).toBe('GET');
+    req.flush({ data: { id: 42 } });
+  });
+
   it('approves a refund via POST /admin/refunds/:id/approve and maps RefundRecord', () => {
     service.approveRefund('ref-100').subscribe((refund) => {
       expect(refund.id).toBe('ref-100');

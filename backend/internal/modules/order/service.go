@@ -15,17 +15,32 @@ import (
 var keyPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{10,100}$`)
 
 type Service struct {
-	db        *pgxpool.Pool
-	repo      *Repository
-	inventory InventoryManager
+	db               *pgxpool.Pool
+	repo             *Repository
+	inventory        InventoryManager
+	refundWindowDays int
 }
 
 func NewService(db *pgxpool.Pool, inventory InventoryManager) *Service {
 	return &Service{
-		db:        db,
-		repo:      NewRepository(db),
-		inventory: inventory,
+		db:               db,
+		repo:             NewRepository(db),
+		inventory:        inventory,
+		refundWindowDays: 30,
 	}
+}
+
+func (s *Service) SetRefundWindowDays(days int) {
+	if days > 0 {
+		s.refundWindowDays = days
+	}
+}
+
+func (s *Service) GetAdminOrderDetail(ctx context.Context, id int64) (*AdminOrderDetail, error) {
+	if id <= 0 {
+		return nil, ErrInvalidOrder
+	}
+	return s.repo.GetAdminOrderDetail(ctx, id, s.refundWindowDays)
 }
 
 func (s *Service) ListOrders(

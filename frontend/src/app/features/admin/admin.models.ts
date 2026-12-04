@@ -21,6 +21,34 @@ export interface AdminOrderPage {
   offset: number;
 }
 
+export interface AdminOrderDetail {
+  id: number; status: string; payment_status: string; subtotal_cents: number;
+  shipping_total_cents: number; grand_total_cents: number; currency: string;
+  created_at: string; seller_orders: AdminSellerOrderDetail[]; payment: AdminOrderPayment;
+}
+
+export interface AdminSellerOrderDetail {
+  id: number; shop_id: number; shop_name: string; status: string;
+  subtotal_cents: number; shipping_cents: number;
+  shipment_status: string | null; carrier: string | null; tracking_reference: string | null;
+  items: AdminOrderItemDetail[];
+}
+
+export interface AdminOrderItemDetail {
+  id: number; product_id: number; title: string; unit_price_cents: number;
+  quantity: number; line_total_cents: number;
+}
+
+export interface AdminOrderPayment {
+  provider_reference: string | null; captured_amount_cents: number;
+  completed_refund_total_cents: number; net_captured_cents: number;
+  remaining_refundable_cents: number; refunds: AdminOrderRefund[];
+}
+
+export interface AdminOrderRefund {
+  id: string; amount_cents: number; status: string; reason: string; date: string;
+}
+
 export interface PendingProduct {
   id: number;
   title: string;

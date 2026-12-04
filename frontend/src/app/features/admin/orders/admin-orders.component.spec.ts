@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
+import { provideRouter } from '@angular/router';
 import { AdminOrderPage } from '../admin.models';
 import { AdminService } from '../admin.service';
 import { AdminOrdersComponent } from './admin-orders.component';
@@ -21,7 +22,7 @@ describe('AdminOrdersComponent', () => {
     adminService.listOrders.and.returnValue(of(page));
     await TestBed.configureTestingModule({
       imports: [AdminOrdersComponent],
-      providers: [{ provide: AdminService, useValue: adminService }],
+      providers: [provideRouter([]), { provide: AdminService, useValue: adminService }],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminOrdersComponent);
     component = fixture.componentInstance;
@@ -36,7 +37,7 @@ describe('AdminOrdersComponent', () => {
     expect(view.textContent).toContain('LKR 5.50');
     expect(view.textContent).toContain('Seller suborders');
     expect(view.textContent).toContain('Page 1 of 2');
-    expect(view.querySelector('tbody a')).toBeNull();
+    expect(view.querySelector('tbody a')?.getAttribute('href')).toContain('/admin/orders/42');
     expect(adminService.listOrders).toHaveBeenCalledWith('', '', 20, 0);
   });
 
