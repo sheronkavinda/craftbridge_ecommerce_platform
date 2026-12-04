@@ -12,9 +12,10 @@ import (
 )
 
 var (
-	ErrInvalidShipment  = errors.New("invalid shipment update")
-	ErrShipmentNotFound = errors.New("shipment or order not found")
-	ErrFulfillmentState = errors.New("invalid fulfillment state")
+	ErrInvalidShipment    = errors.New("invalid shipment update")
+	ErrShipmentNotFound   = errors.New("shipment or order not found")
+	ErrFulfillmentState   = errors.New("invalid fulfillment state")
+	ErrOrderFullyRefunded = errors.New("order has been fully refunded and cannot be shipped")
 )
 
 type Service struct {
@@ -41,6 +42,7 @@ type SellerOrderView struct {
 	ShopName        string            `json:"shop_name"`
 	SubtotalCents   int64             `json:"subtotal_cents"`
 	ShippingCents   int64             `json:"shipping_cents"`
+	RefundedCents   int64             `json:"refunded_cents"`
 	Currency        string            `json:"currency"`
 	Status          string            `json:"status"`
 	PaymentStatus   string            `json:"payment_status"`
@@ -108,13 +110,26 @@ func (s *Service) GetSellerOrder(
 	return &items[0], nil
 }
 
-func (s *Service) querySellerOrders(
-	ctx context.Context,
-	sellerUserID, sellerOrderID int64,
-) ([]SellerOrderView, error) {
-	rows, err := s.db.Query(ctx, `
+const (
+	querySellerOrdersSQL = `
 		SELECT so.id, so.order_id, so.shop_id, shop.name,
 		       so.subtotal_cents, so.shipping_cents,
+		       COALESCE(
+		           (
+		               SELECT SUM(COALESCE(NULLIF(rf.amount_cents, 0), ROUND(COALESCE(rf.amount, 0) * 100)::bigint))
+		               FROM refunds rf
+		               WHERE rf.order_id = o.id::text
+		                 AND rf.status = 'COMPLETED'
+		                 AND (
+		                     rf.seller_id = ($1::bigint)::text
+		                     OR (
+		                         (rf.seller_id IS NULL OR BTRIM(rf.seller_id) = '')
+		                         AND (SELECT COUNT(*) FROM seller_orders so2 WHERE so2.order_id = o.id) = 1
+		                     )
+		                 )
+		           ),
+		           0
+		       )::bigint AS refunded_cents,
 		       o.currency, so.status, o.payment_status,
 		       COALESCE(NULLIF(o.address_snapshot->>'full_name', ''), COALESCE(u.name, ''), ''),
 		       so.created_at,
@@ -125,12 +140,36 @@ func (s *Service) querySellerOrders(
 		JOIN orders o ON o.id = so.order_id
 		LEFT JOIN users u ON u.id = o.buyer_id
 		LEFT JOIN shipments sh ON sh.seller_order_id = so.id
-		WHERE shop.owner_user_id = $1
+		WHERE shop.owner_user_id = $1::bigint
 		  AND o.payment_status = 'paid'
-		  AND ($2::bigint = 0 OR so.id = $2)
+		  AND ($2::bigint = 0 OR so.id = $2::bigint)
 		ORDER BY so.created_at DESC, so.id DESC
 		LIMIT 100
-	`, sellerUserID, sellerOrderID)
+	`
+
+	queryCompletedRefundsSQL = `
+		SELECT COALESCE(
+			SUM(COALESCE(NULLIF(rf.amount_cents, 0), ROUND(COALESCE(rf.amount, 0) * 100)::bigint)),
+			0
+		)::bigint
+		FROM refunds rf
+		WHERE rf.order_id = ($1::bigint)::text
+		  AND rf.status = 'COMPLETED'
+		  AND (
+			  rf.seller_id = ($2::bigint)::text
+			  OR (
+				  (rf.seller_id IS NULL OR BTRIM(rf.seller_id) = '')
+				  AND (SELECT COUNT(*) FROM seller_orders so2 WHERE so2.order_id = $1::bigint) = 1
+			  )
+		  )
+	`
+)
+
+func (s *Service) querySellerOrders(
+	ctx context.Context,
+	sellerUserID, sellerOrderID int64,
+) ([]SellerOrderView, error) {
+	rows, err := s.db.Query(ctx, querySellerOrdersSQL, sellerUserID, sellerOrderID)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +188,7 @@ func (s *Service) querySellerOrders(
 
 		err := rows.Scan(
 			&b.View.ID, &b.View.OrderID, &b.View.ShopID, &b.View.ShopName,
-			&b.View.SubtotalCents, &b.View.ShippingCents,
+			&b.View.SubtotalCents, &b.View.ShippingCents, &b.View.RefundedCents,
 			&b.View.Currency, &b.View.Status, &b.View.PaymentStatus,
 			&b.View.BuyerName, &b.View.CreatedAt, &address,
 			&b.View.Carrier, &b.View.TrackingNumber, &b.View.ShippedAt, &b.View.DeliveredAt, &b.ShipmentID,
@@ -288,33 +327,40 @@ func (s *Service) UpdateFulfillment(
 		return err
 	}
 
-	if paymentStatus != "paid" ||
-		(parentStatus != "processing" &&
-			parentStatus != "completed") {
-		return ErrFulfillmentState
-	}
-
-	var currentStatus string
+	var (
+		currentStatus string
+		subtotalCents int64
+		shippingCents int64
+	)
 	err = tx.QueryRow(ctx, `
-		SELECT status
+		SELECT status, subtotal_cents, shipping_cents
 		FROM seller_orders
 		WHERE id = $1 FOR UPDATE
-	`, sellerOrderID).Scan(&currentStatus)
+	`, sellerOrderID).Scan(&currentStatus, &subtotalCents, &shippingCents)
 	if err != nil {
+		return err
+	}
+
+	var completedRefundCents int64
+	err = tx.QueryRow(ctx, queryCompletedRefundsSQL, orderID, sellerUserID).Scan(&completedRefundCents)
+	if err != nil {
+		return err
+	}
+
+	if err := validateFulfillmentTransition(
+		paymentStatus,
+		parentStatus,
+		currentStatus,
+		req.Status,
+		subtotalCents+shippingCents,
+		completedRefundCents,
+	); err != nil {
 		return err
 	}
 
 	// Duplicate status requests have no second effect.
 	if currentStatus == req.Status {
 		return nil
-	}
-
-	if req.Status == "shipped" && currentStatus != "processing" {
-		return ErrFulfillmentState
-	}
-
-	if req.Status == "delivered" && currentStatus != "shipped" {
-		return ErrFulfillmentState
 	}
 
 	_, err = tx.Exec(ctx, `
@@ -410,6 +456,33 @@ func (s *Service) UpdateFulfillment(
 	}
 
 	return tx.Commit(ctx)
+}
+
+func validateFulfillmentTransition(
+	paymentStatus string,
+	parentStatus string,
+	currentStatus string,
+	targetStatus string,
+	suborderTotalCents int64,
+	completedRefundCents int64,
+) error {
+	if paymentStatus != "paid" ||
+		(parentStatus != "processing" && parentStatus != "completed") {
+		return ErrFulfillmentState
+	}
+	if suborderTotalCents > 0 && completedRefundCents >= suborderTotalCents {
+		return ErrOrderFullyRefunded
+	}
+	if currentStatus == targetStatus {
+		return nil
+	}
+	if targetStatus == "shipped" && currentStatus != "processing" {
+		return ErrFulfillmentState
+	}
+	if targetStatus == "delivered" && currentStatus != "shipped" {
+		return ErrFulfillmentState
+	}
+	return nil
 }
 
 // GetBuyerTracking ensures only the buyer can view

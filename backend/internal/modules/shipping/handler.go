@@ -61,6 +61,10 @@ func shippingError(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, gin.H{
 			"error": "Invalid fulfillment transition",
 		})
+	case errors.Is(err, ErrOrderFullyRefunded):
+		c.JSON(http.StatusConflict, gin.H{
+			"error": ErrOrderFullyRefunded.Error(),
+		})
 	default:
 		log.Printf("shipping error: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
