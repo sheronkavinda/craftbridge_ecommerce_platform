@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   ApiResponse,
+	AdminOrderPage,
   AuditLog,
   Category,
   CategoryPayload,
@@ -26,6 +27,15 @@ import {
 export class AdminService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.apiBaseUrl;
+
+  listOrders(status = '', paymentStatus = '', limit = 20, offset = 0): Observable<AdminOrderPage> {
+    let params = new HttpParams().set('limit', limit).set('offset', offset);
+    if (status) params = params.set('status', status);
+    if (paymentStatus) params = params.set('payment_status', paymentStatus);
+    return this.http
+      .get<ApiResponse<AdminOrderPage>>(`${this.baseUrl}/admin/orders`, { params })
+      .pipe(map((res) => res.data));
+  }
 
   getDashboardSummary(): Observable<DashboardSummary> {
     return this.http

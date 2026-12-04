@@ -19,6 +19,48 @@ func NewRepository(db *pgxpool.Pool) *Repository {
 	}
 }
 
+// ListAdminOrders reads parent orders only. A repeatable-read snapshot keeps
+// the filtered total and page consistent while orders change concurrently.
+func (r *Repository) ListAdminOrders(ctx context.Context, filter AdminOrderFilter) (*AdminOrderPage, error) {
+	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	const where = `WHERE ($1 = '' OR o.status = $1) AND ($2 = '' OR o.payment_status = $2)`
+	page := &AdminOrderPage{Items: make([]AdminOrderSummary, 0), Limit: filter.Limit, Offset: filter.Offset}
+	if err = tx.QueryRow(ctx, `SELECT COUNT(*) FROM orders o `+where, filter.Status, filter.PaymentStatus).Scan(&page.Total); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `SELECT o.id, o.status, o.payment_status, o.grand_total_cents,
+		o.currency, o.created_at,
+		(SELECT COUNT(*) FROM seller_orders so WHERE so.order_id = o.id) AS seller_order_count
+		FROM orders o `+where+`
+		ORDER BY o.created_at DESC, o.id DESC LIMIT $3 OFFSET $4`,
+		filter.Status, filter.PaymentStatus, filter.Limit, filter.Offset)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var item AdminOrderSummary
+		if err = rows.Scan(&item.ID, &item.Status, &item.PaymentStatus, &item.GrandTotalCents,
+			&item.Currency, &item.CreatedAt, &item.SellerOrderCount); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		page.Items = append(page.Items, item)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return page, nil
+}
+
 // Find an existing checkout using its idempotency key.
 func (r *Repository) FindByKey(
 	ctx context.Context,

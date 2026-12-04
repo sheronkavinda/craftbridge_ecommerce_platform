@@ -12,6 +12,7 @@ func RegisterRoutes(rg *gin.RouterGroup, handler *Handler) {
 	adminGroup.Use(platformhttp.RequireAdminRole())
 	{
 		adminGroup.GET("/dashboard", handler.GetDashboardSummary)
+		adminGroup.GET("/orders", handler.ListOrders)
 
 		adminGroup.GET("/users", handler.ListUsers)
 		adminGroup.PATCH("/users/:id/status", handler.UpdateUserStatus)

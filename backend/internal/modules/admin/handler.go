@@ -1,12 +1,14 @@
 package admin
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"craftbridge/backend/internal/modules/order"
 	platformhttp "craftbridge/backend/internal/platform/http"
 
 	"github.com/gin-gonic/gin"
@@ -15,11 +17,54 @@ import (
 // Handler exposes HTTP endpoints for administrative operations.
 type Handler struct {
 	service *Service
+	orders  AdminOrderReader
+}
+
+type AdminOrderReader interface {
+	ListAdminOrders(context.Context, order.AdminOrderFilter) (*order.AdminOrderPage, error)
 }
 
 // NewHandler creates a new admin HTTP handler.
-func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+func NewHandler(service *Service, orderReaders ...AdminOrderReader) *Handler {
+	handler := &Handler{service: service}
+	if len(orderReaders) > 0 {
+		handler.orders = orderReaders[0]
+	}
+	return handler
+}
+
+// ListOrders handles the read-only admin parent-order list.
+func (h *Handler) ListOrders(c *gin.Context) {
+	limit, err := strconv.Atoi(c.DefaultQuery("limit", "50"))
+	if err != nil || limit < 1 || limit > 200 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "limit must be between 1 and 200"})
+		return
+	}
+	offset, err := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	if err != nil || offset < 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "offset must be a non-negative integer"})
+		return
+	}
+	filter := order.AdminOrderFilter{
+		Status:        strings.ToLower(strings.TrimSpace(c.Query("status"))),
+		PaymentStatus: strings.ToLower(strings.TrimSpace(c.Query("payment_status"))),
+		Limit:         limit, Offset: offset,
+	}
+	if h.orders == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "order reader unavailable"})
+		return
+	}
+	page, err := h.orders.ListAdminOrders(c.Request.Context(), filter)
+	if errors.Is(err, order.ErrInvalidOrder) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid order or payment status filter"})
+		return
+	}
+	if err != nil {
+		log.Printf("admin order list error: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list orders"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": page})
 }
 
 // GetDashboardSummary handles GET /api/v1/admin/dashboard.

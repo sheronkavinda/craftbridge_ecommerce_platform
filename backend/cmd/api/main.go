@@ -317,7 +317,7 @@ func main() {
 
 	adminRepo := admin.NewRepository(dbPool)
 	adminService := admin.NewService(adminRepo, auditService)
-	adminHandler := admin.NewHandler(adminService)
+	adminHandler := admin.NewHandler(adminService, order.NewService(dbPool, nil))
 
 	// Initialize Member 02 modules (Seller, Catalog, Inventory, Media).
 	sellerRepo := seller.NewRepository(dbPool)

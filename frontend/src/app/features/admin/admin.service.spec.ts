@@ -21,6 +21,20 @@ describe('AdminService', () => {
     httpMock.verify();
   });
 
+  it('sends validated Admin Orders filter and pagination parameters', () => {
+    service.listOrders('processing', 'paid', 20, 40).subscribe((page) => {
+      expect(page.total).toBe(1);
+      expect(page.items[0].seller_order_count).toBe(2);
+    });
+    const req = httpMock.expectOne((request) => request.url === `${baseUrl}/admin/orders`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('status')).toBe('processing');
+    expect(req.request.params.get('payment_status')).toBe('paid');
+    expect(req.request.params.get('limit')).toBe('20');
+    expect(req.request.params.get('offset')).toBe('40');
+    req.flush({ data: { items: [{ id: 42, status: 'processing', payment_status: 'paid', grand_total_cents: 3000, currency: 'USD', created_at: '2026-12-01T10:00:00Z', seller_order_count: 2 }], total: 1, limit: 20, offset: 40 } });
+  });
+
   it('approves a refund via POST /admin/refunds/:id/approve and maps RefundRecord', () => {
     service.approveRefund('ref-100').subscribe((refund) => {
       expect(refund.id).toBe('ref-100');

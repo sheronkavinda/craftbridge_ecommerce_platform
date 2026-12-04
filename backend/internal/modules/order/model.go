@@ -83,6 +83,31 @@ type OrderSummary struct {
 	CreatedAt     time.Time `json:"created_at"`
 }
 
+// AdminOrderSummary contains only fields needed by the read-only admin list.
+type AdminOrderSummary struct {
+	ID               int64     `json:"id"`
+	Status           string    `json:"status"`
+	PaymentStatus    string    `json:"payment_status"`
+	GrandTotalCents  int64     `json:"grand_total_cents"`
+	Currency         string    `json:"currency"`
+	CreatedAt        time.Time `json:"created_at"`
+	SellerOrderCount int64     `json:"seller_order_count"`
+}
+
+type AdminOrderFilter struct {
+	Status        string
+	PaymentStatus string
+	Limit         int
+	Offset        int
+}
+
+type AdminOrderPage struct {
+	Items  []AdminOrderSummary `json:"items"`
+	Total  int64               `json:"total"`
+	Limit  int                 `json:"limit"`
+	Offset int                 `json:"offset"`
+}
+
 type checkoutItem struct {
 	ProductID int64
 	ShopID    int64

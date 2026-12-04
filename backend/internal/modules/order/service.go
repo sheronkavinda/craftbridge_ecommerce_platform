@@ -39,6 +39,24 @@ func (s *Service) ListOrders(
 	return s.repo.ListBuyerOrders(ctx, buyerID)
 }
 
+// ListAdminOrders validates read-only list filters against the migrated order states.
+func (s *Service) ListAdminOrders(ctx context.Context, filter AdminOrderFilter) (*AdminOrderPage, error) {
+	if filter.Limit < 1 || filter.Limit > 200 || filter.Offset < 0 {
+		return nil, ErrInvalidOrder
+	}
+	switch filter.Status {
+	case "", "pending_payment", "processing", "completed", "cancelled", "expired":
+	default:
+		return nil, ErrInvalidOrder
+	}
+	switch filter.PaymentStatus {
+	case "", "pending", "paid", "failed":
+	default:
+		return nil, ErrInvalidOrder
+	}
+	return s.repo.ListAdminOrders(ctx, filter)
+}
+
 func (s *Service) GetOrder(
 	ctx context.Context,
 	buyerID, orderID int64,

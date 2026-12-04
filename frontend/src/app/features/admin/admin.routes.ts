@@ -24,6 +24,10 @@ export const ADMIN_ROUTES: Routes = [
           import('./users/users.component').then((m) => m.UsersComponent),
       },
       {
+        path: 'orders',
+        loadComponent: () => import('./orders/admin-orders.component').then((m) => m.AdminOrdersComponent),
+      },
+      {
         path: 'seller-approvals',
         loadComponent: () =>
           import('./seller-approvals/seller-approvals.component').then(
