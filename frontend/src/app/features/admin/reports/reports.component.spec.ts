@@ -93,6 +93,9 @@ describe('ReportsComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('LKR 29,200.00');
     expect(compiled.textContent).toContain('LKR 28,700.00');
+    expect(compiled.textContent).toContain('Completed refunds');
+    expect(compiled.textContent).toMatch(/1\s+completed refund/);
+    expect(compiled.textContent).not.toContain('Approved refunds');
     expect(compiled.textContent).toContain('Sunil Wood Crafts');
   });
 

@@ -6,7 +6,7 @@ import { SellerShellComponent } from '../payments/shared/seller-shell/seller-she
 import { SellerApi, errorText } from './seller-api.service';
 import { SellerOrder } from './seller.models';
 
-export type SellerOrderFilterTab = 'ALL' | 'processing' | 'shipped' | 'delivered';
+export type SellerOrderFilterTab = 'ALL' | 'processing' | 'shipped' | 'delivered' | 'refunded';
 
 @Component({
   standalone: true,
@@ -139,17 +139,33 @@ export type SellerOrderFilterTab = 'ALL' | 'processing' | 'shipped' | 'delivered
                       {{ itemsSummary(o) }}
                     </td>
                     <td class="px-5 py-4">
-                      <span class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-900 px-2.5 py-0.5 text-xs font-semibold">
-                        {{ formatLabel(o.payment_status) }}
-                      </span>
+                      @if (isFullyRefunded(o)) {
+                        <span class="inline-flex items-center rounded-full bg-slate-200 text-slate-800 px-2.5 py-0.5 text-xs font-semibold">
+                          Refunded
+                        </span>
+                      } @else if (isPartiallyRefunded(o)) {
+                        <span class="inline-flex items-center rounded-full bg-amber-100 text-amber-900 px-2.5 py-0.5 text-xs font-semibold">
+                          Partially refunded
+                        </span>
+                      } @else {
+                        <span class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-900 px-2.5 py-0.5 text-xs font-semibold">
+                          {{ formatLabel(o.payment_status) }}
+                        </span>
+                      }
                     </td>
                     <td class="px-5 py-4">
-                      <span
-                        class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                        [class]="statusClasses(o.status)"
-                      >
-                        {{ formatLabel(o.status) }}
-                      </span>
+                      @if (isFullyRefunded(o)) {
+                        <span class="inline-flex items-center rounded-full bg-slate-200 text-slate-800 px-2.5 py-0.5 text-xs font-semibold">
+                          Refunded
+                        </span>
+                      } @else {
+                        <span
+                          class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                          [class]="statusClasses(o.status)"
+                        >
+                          {{ formatLabel(o.status) }}
+                        </span>
+                      }
                     </td>
                     <td class="px-5 py-4 text-right font-bold text-navy whitespace-nowrap">
                       {{ o.subtotal_cents + o.shipping_cents | money: (o.currency || 'USD') }}
@@ -226,6 +242,7 @@ export class SellerOrders implements OnInit {
     { key: 'processing', label: 'Processing' },
     { key: 'shipped', label: 'Shipped' },
     { key: 'delivered', label: 'Delivered' },
+    { key: 'refunded', label: 'Refunded' },
   ];
 
   readonly filteredOrders = computed<SellerOrder[]>(() => {
@@ -234,7 +251,10 @@ export class SellerOrders implements OnInit {
     if (tab === 'ALL') {
       return list;
     }
-    return list.filter((o) => o.status.toLowerCase() === tab);
+    if (tab === 'refunded') {
+      return list.filter((o) => this.isFullyRefunded(o));
+    }
+    return list.filter((o) => !this.isFullyRefunded(o) && o.status.toLowerCase() === tab);
   });
 
   ngOnInit(): void {
@@ -265,7 +285,19 @@ export class SellerOrders implements OnInit {
     if (tab === 'ALL') {
       return list.length;
     }
-    return list.filter((o) => o.status.toLowerCase() === tab).length;
+    if (tab === 'refunded') {
+      return list.filter((o) => this.isFullyRefunded(o)).length;
+    }
+    return list.filter((o) => !this.isFullyRefunded(o) && o.status.toLowerCase() === tab).length;
+  }
+
+  isFullyRefunded(order: SellerOrder): boolean {
+    const total = (order.subtotal_cents || 0) + (order.shipping_cents || 0);
+    return total > 0 && (order.refunded_cents ?? 0) >= total;
+  }
+
+  isPartiallyRefunded(order: SellerOrder): boolean {
+    return !this.isFullyRefunded(order) && (order.refunded_cents ?? 0) > 0;
   }
 
   itemsSummary(order: SellerOrder): string {

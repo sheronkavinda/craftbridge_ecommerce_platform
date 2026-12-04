@@ -95,11 +95,11 @@ type fakeAdminRepo struct {
 	updateUserStatusFn       func(ctx context.Context, userID, status string) (*UserSummary, error)
 	updateUserRoleFn         func(ctx context.Context, userID, role string) (*UserSummary, error)
 	listSellerApplicationsFn func(ctx context.Context, status string, limit, offset int) ([]SellerApplication, error)
-	updateSellerStatusFn     func(ctx context.Context, sellerID, status, notes string) (*SellerApplication, error)
+	updateSellerStatusFn     func(ctx context.Context, sellerID, status, notes, actorID string) (*SellerApplication, error)
 	listRefundsFn            func(ctx context.Context, status string, limit, offset int) ([]RefundRecord, error)
 	updateRefundStatusFn     func(ctx context.Context, refundID, status, reason string) (*RefundRecord, error)
 	listCategoriesFn         func(ctx context.Context) ([]Category, error)
-	createCategoryFn         func(ctx context.Context, categoryID, name, slug, description string, isActive bool) (*Category, error)
+	createCategoryFn         func(ctx context.Context, name, slug, description string, isActive bool) (*Category, error)
 	updateCategoryFn         func(ctx context.Context, categoryID, name, slug, description string, isActive bool) (*Category, error)
 	deleteCategoryFn         func(ctx context.Context, categoryID string) error
 	getDashboardCountsFn     func(ctx context.Context) (*DashboardCounts, error)
@@ -143,12 +143,12 @@ func (r *fakeAdminRepo) ListSellerApplications(ctx context.Context, status strin
 	return []SellerApplication{}, nil
 }
 
-func (r *fakeAdminRepo) UpdateSellerStatus(ctx context.Context, sellerID, status, notes string) (*SellerApplication, error) {
+func (r *fakeAdminRepo) UpdateSellerStatus(ctx context.Context, sellerID, status, notes, actorID string) (*SellerApplication, error) {
 	r.lastSellerID = sellerID
 	r.lastSellerStatus = status
 	r.lastSellerNotes = notes
 	if r.updateSellerStatusFn != nil {
-		return r.updateSellerStatusFn(ctx, sellerID, status, notes)
+		return r.updateSellerStatusFn(ctx, sellerID, status, notes, actorID)
 	}
 	return &SellerApplication{ID: sellerID, UserID: "usr-1", StoreName: "Craft Store", Status: status, Notes: notes}, nil
 }
@@ -180,16 +180,15 @@ func (r *fakeAdminRepo) ListCategories(ctx context.Context) ([]Category, error) 
 	return []Category{}, nil
 }
 
-func (r *fakeAdminRepo) CreateCategory(ctx context.Context, categoryID, name, slug, description string, isActive bool) (*Category, error) {
-	r.lastCategoryID = categoryID
+func (r *fakeAdminRepo) CreateCategory(ctx context.Context, name, slug, description string, isActive bool) (*Category, error) {
 	r.lastCategoryName = name
 	r.lastCategorySlug = slug
 	r.lastCategoryDescription = description
 	r.lastCategoryIsActive = isActive
 	if r.createCategoryFn != nil {
-		return r.createCategoryFn(ctx, categoryID, name, slug, description, isActive)
+		return r.createCategoryFn(ctx, name, slug, description, isActive)
 	}
-	return &Category{ID: categoryID, Name: name, Slug: slug, Description: description, IsActive: isActive}, nil
+	return &Category{ID: "42", Name: name, Slug: slug, Description: description, IsActive: isActive}, nil
 }
 
 func (r *fakeAdminRepo) UpdateCategory(ctx context.Context, categoryID, name, slug, description string, isActive bool) (*Category, error) {
@@ -251,12 +250,12 @@ func TestService_ListUsers_NormalizesFiltersAndBounds(t *testing.T) {
 		{
 			name:       "clamps zero limit to 50 and negative offset to 0",
 			inRole:     "seller",
-			inStatus:   "suspended",
+			inStatus:   "disabled",
 			inSearch:   "",
 			inLimit:    0,
 			inOffset:   -5,
 			wantRole:   "SELLER",
-			wantStatus: "SUSPENDED",
+			wantStatus: "DISABLED",
 			wantSearch: "",
 			wantLimit:  50,
 			wantOffset: 0,
@@ -335,6 +334,27 @@ func TestService_ListUsers_NormalizesFiltersAndBounds(t *testing.T) {
 
 func TestService_UpdateUserStatus(t *testing.T) {
 	t.Parallel()
+	t.Run("rejects legacy suspended and banned states", func(t *testing.T) {
+		for _, state := range []string{"SUSPENDED", "BANNED"} {
+			repo := &fakeAdminRepo{}
+			_, err := NewService(repo, nil).UpdateUserStatus(context.Background(), "admin-001", "Admin", "req-legacy", "buyer-001", UpdateUserStatusInput{Status: state})
+			if !errors.Is(err, ErrInvalidInput) {
+				t.Fatalf("%s: %v", state, err)
+			}
+		}
+	})
+	t.Run("propagates last-active-admin protection for status changes", func(t *testing.T) {
+		repo := &fakeAdminRepo{updateUserStatusFn: func(_ context.Context, _, _ string) (*UserSummary, error) { return nil, ErrLastAdmin }}
+		auditRepo := &fakeAuditRepo{}
+		_, err := NewService(repo, audit.NewService(auditRepo)).UpdateUserStatus(context.Background(), "admin-001", "Admin", "req-last", "admin-002", UpdateUserStatusInput{Status: "DISABLED"})
+		if !errors.Is(err, ErrLastAdmin) {
+			t.Fatalf("last admin status: %v", err)
+		}
+		logs := auditRepo.recorded()
+		if len(logs) != 1 || logs[0].Outcome != "FAILURE" {
+			t.Fatalf("audit: %+v", logs)
+		}
+	})
 
 	t.Run("rejects invalid status with ErrInvalidInput", func(t *testing.T) {
 		t.Parallel()
@@ -357,7 +377,7 @@ func TestService_UpdateUserStatus(t *testing.T) {
 		svc := NewService(repo, audit.NewService(auditRepo))
 
 		_, err := svc.UpdateUserStatus(context.Background(), "admin-001", "Admin", "req-2", "ADMIN-001", UpdateUserStatusInput{
-			Status: "SUSPENDED",
+			Status: "DISABLED",
 		})
 		if !errors.Is(err, ErrForbiddenIDOR) {
 			t.Fatalf("got err %v, want ErrForbiddenIDOR", err)
@@ -376,14 +396,14 @@ func TestService_UpdateUserStatus(t *testing.T) {
 		svc := NewService(repo, audit.NewService(auditRepo))
 
 		updated, err := svc.UpdateUserStatus(context.Background(), "admin-001", "System Admin", "req-3", "buyer-002", UpdateUserStatusInput{
-			Status: " suspended ",
+			Status: " disabled ",
 			Reason: "Policy review",
 		})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if updated.Status != "SUSPENDED" {
-			t.Errorf("got status %q, want SUSPENDED", updated.Status)
+		if updated.Status != "DISABLED" {
+			t.Errorf("got status %q, want DISABLED", updated.Status)
 		}
 
 		logs := auditRepo.recorded()
@@ -401,6 +421,22 @@ func TestService_UpdateUserStatus(t *testing.T) {
 
 func TestService_UpdateSellerStatus(t *testing.T) {
 	t.Parallel()
+	t.Run("rejects unsupported shop suspension without deciding application", func(t *testing.T) {
+		repo := &fakeAdminRepo{}
+		auditRepo := &fakeAuditRepo{}
+		svc := NewService(repo, audit.NewService(auditRepo))
+		_, err := svc.UpdateSellerStatus(context.Background(), "admin-001", "Admin", "req-suspend", "seller-001", UpdateSellerStatusInput{Status: "SUSPENDED"})
+		if !errors.Is(err, ErrInvalidInput) || !strings.Contains(err.Error(), "separate workflow") {
+			t.Fatalf("suspension error: %v", err)
+		}
+		if repo.lastSellerID != "" {
+			t.Fatal("suspension reached the decision repository")
+		}
+		logs := auditRepo.recorded()
+		if len(logs) != 1 || logs[0].Outcome != "FAILURE" || logs[0].Action != "SELLER_STATUS_UPDATE" {
+			t.Fatalf("suspension audit: %+v", logs)
+		}
+	})
 
 	t.Run("rejects invalid seller status", func(t *testing.T) {
 		t.Parallel()
@@ -553,7 +589,7 @@ func TestService_CategoryCreateAndUpdate(t *testing.T) {
 		}
 	})
 
-	t.Run("120-rune name containing &, <, > is truncated to at most 120 runes", func(t *testing.T) {
+	t.Run("100-rune name containing &, <, > is truncated to fit the migrated column", func(t *testing.T) {
 		t.Parallel()
 		repo := &fakeAdminRepo{}
 		svc := NewService(repo, nil)
@@ -566,8 +602,8 @@ func TestService_CategoryCreateAndUpdate(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if gotRunes := len([]rune(repo.lastCategoryName)); gotRunes != 120 {
-			t.Errorf("got name length %d runes, want exactly 120 runes", gotRunes)
+		if gotRunes := len([]rune(repo.lastCategoryName)); gotRunes != 100 {
+			t.Errorf("got name length %d runes, want exactly 100 runes", gotRunes)
 		}
 		if strings.Contains(cat.Name, "&amp;") || strings.Contains(cat.Name, "&lt;") || strings.Contains(cat.Name, "&gt;") {
 			t.Errorf("expected unescaped name, got %q", cat.Name)
@@ -604,7 +640,7 @@ func TestService_CategoryCreateAndUpdate(t *testing.T) {
 	t.Run("propagates ErrCategorySlugExists on create and update", func(t *testing.T) {
 		t.Parallel()
 		repo := &fakeAdminRepo{
-			createCategoryFn: func(_ context.Context, _, _, _, _ string, _ bool) (*Category, error) {
+			createCategoryFn: func(_ context.Context, _, _, _ string, _ bool) (*Category, error) {
 				return nil, ErrCategorySlugExists
 			},
 			updateCategoryFn: func(_ context.Context, _, _, _, _ string, _ bool) (*Category, error) {
@@ -826,4 +862,3 @@ func TestService_GetDashboardSummary(t *testing.T) {
 		}
 	})
 }
-

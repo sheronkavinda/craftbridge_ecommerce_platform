@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -128,10 +129,13 @@ func TestSellerShippingHandlers(t *testing.T) {
 		}
 	})
 
-	t.Run("PATCH /api/v1/seller/orders/:id/fulfillment maps 200, 400, 409", func(t *testing.T) {
+	t.Run("PATCH /api/v1/seller/orders/:id/fulfillment maps 200, 409 state conflict, and 409 fully refunded", func(t *testing.T) {
 		t.Parallel()
 		svc := &fakeShippingService{
 			updateFn: func(_ context.Context, _, sellerOrderID int64, req FulfillmentRequest) error {
+				if sellerOrderID == 202 {
+					return ErrOrderFullyRefunded
+				}
 				if sellerOrderID == 101 && req.Status == "shipped" {
 					return nil
 				}
@@ -159,6 +163,125 @@ func TestSellerShippingHandlers(t *testing.T) {
 		router.ServeHTTP(recConflict, reqConflict)
 		if recConflict.Code != http.StatusConflict {
 			t.Fatalf("got status %d, want 409", recConflict.Code)
+		}
+
+		reqRefunded := httptest.NewRequest(http.MethodPatch, "/api/v1/seller/orders/202/fulfillment", bytes.NewReader(bodyOk))
+		reqRefunded.Header.Set("Content-Type", "application/json")
+		recRefunded := httptest.NewRecorder()
+		router.ServeHTTP(recRefunded, reqRefunded)
+		if recRefunded.Code != http.StatusConflict {
+			t.Fatalf("got status %d, want 409", recRefunded.Code)
+		}
+		var errBody map[string]string
+		if err := json.Unmarshal(recRefunded.Body.Bytes(), &errBody); err != nil {
+			t.Fatalf("unmarshal error: %v", err)
+		}
+		if errBody["error"] != ErrOrderFullyRefunded.Error() {
+			t.Fatalf("got error %q, want %q", errBody["error"], ErrOrderFullyRefunded.Error())
+		}
+	})
+}
+
+func TestValidateFulfillmentTransition(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name                 string
+		currentStatus        string
+		targetStatus         string
+		suborderTotalCents   int64
+		completedRefundCents int64
+		wantErr              error
+	}{
+		{
+			name:                 "fully refunded order blocks shipping with ErrOrderFullyRefunded",
+			currentStatus:        "processing",
+			targetStatus:         "shipped",
+			suborderTotalCents:   3200,
+			completedRefundCents: 3200,
+			wantErr:              ErrOrderFullyRefunded,
+		},
+		{
+			name:                 "partially refunded order remains shippable",
+			currentStatus:        "processing",
+			targetStatus:         "shipped",
+			suborderTotalCents:   3200,
+			completedRefundCents: 1000,
+			wantErr:              nil,
+		},
+		{
+			name:                 "not refunded order ships cleanly",
+			currentStatus:        "processing",
+			targetStatus:         "shipped",
+			suborderTotalCents:   3200,
+			completedRefundCents: 0,
+			wantErr:              nil,
+		},
+		{
+			name:                 "delivered after shipped works when not fully refunded",
+			currentStatus:        "shipped",
+			targetStatus:         "delivered",
+			suborderTotalCents:   3200,
+			completedRefundCents: 0,
+			wantErr:              nil,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := validateFulfillmentTransition(
+				"paid",
+				"processing",
+				tc.currentStatus,
+				tc.targetStatus,
+				tc.suborderTotalCents,
+				tc.completedRefundCents,
+			)
+			if err != tc.wantErr {
+				t.Fatalf("got err %v, want %v", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestRefundLookupSQLParameterCasts(t *testing.T) {
+	t.Parallel()
+
+	t.Run("querySellerOrdersSQL types $1 and $2 consistently as bigint", func(t *testing.T) {
+		t.Parallel()
+		for _, bad := range []string{"$1::text", "$2::text"} {
+			if strings.Contains(querySellerOrdersSQL, bad) {
+				t.Fatalf("querySellerOrdersSQL must not cast parameter directly to text (%s)", bad)
+			}
+		}
+		for _, want := range []string{
+			"rf.order_id = o.id::text",
+			"rf.seller_id = ($1::bigint)::text",
+			"shop.owner_user_id = $1::bigint",
+			"($2::bigint = 0 OR so.id = $2::bigint)",
+		} {
+			if !strings.Contains(querySellerOrdersSQL, want) {
+				t.Fatalf("querySellerOrdersSQL missing expected cast %q", want)
+			}
+		}
+	})
+
+	t.Run("queryCompletedRefundsSQL types $1 and $2 consistently as bigint", func(t *testing.T) {
+		t.Parallel()
+		for _, bad := range []string{"$1::text", "$2::text"} {
+			if strings.Contains(queryCompletedRefundsSQL, bad) {
+				t.Fatalf("queryCompletedRefundsSQL must not cast parameter directly to text (%s)", bad)
+			}
+		}
+		for _, want := range []string{
+			"rf.order_id = ($1::bigint)::text",
+			"rf.seller_id = ($2::bigint)::text",
+			"so2.order_id = $1::bigint",
+		} {
+			if !strings.Contains(queryCompletedRefundsSQL, want) {
+				t.Fatalf("queryCompletedRefundsSQL missing expected cast %q", want)
+			}
 		}
 	})
 }

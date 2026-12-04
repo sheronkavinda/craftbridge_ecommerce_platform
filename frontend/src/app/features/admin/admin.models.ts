@@ -9,12 +9,12 @@ export interface UserSummary {
   name: string;
   email: string;
   role: 'BUYER' | 'SELLER' | 'ADMIN' | string;
-  status: 'ACTIVE' | 'SUSPENDED' | 'BANNED' | string;
+  status: 'ACTIVE' | 'DISABLED' | string;
   created_at: string;
 }
 
 export interface UpdateUserStatusPayload {
-  status: 'ACTIVE' | 'SUSPENDED' | 'BANNED';
+  status: 'ACTIVE' | 'DISABLED';
   reason?: string;
 }
 

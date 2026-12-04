@@ -5,9 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"strings"
+	"strconv"
 
 	"craftbridge/backend/internal/modules/report"
+	"craftbridge/backend/internal/modules/seller"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -19,6 +20,7 @@ var (
 	ErrCategorySlugExists   = errors.New("category slug already exists")
 	ErrRefundAlreadyDecided = errors.New("refund has already been decided")
 	ErrLastAdmin            = errors.New("cannot remove the last administrator")
+	ErrSellerAlreadyDecided = errors.New("seller application has already been decided")
 )
 
 type ctxKeyRequestID struct{}
@@ -39,6 +41,7 @@ func reqIDFromContext(ctx context.Context) string {
 type Repository struct {
 	db            *pgxpool.Pool
 	reportService *report.Service
+	sellerService *seller.Service
 }
 
 // NewRepository creates a new admin repository backed by a pgx connection pool.
@@ -46,6 +49,7 @@ func NewRepository(db *pgxpool.Pool) *Repository {
 	return &Repository{
 		db:            db,
 		reportService: report.NewService(report.NewRepository(db)),
+		sellerService: seller.NewService(seller.NewRepository(db)),
 	}
 }
 
@@ -62,10 +66,7 @@ func (r *Repository) ListUsers(ctx context.Context, role, status, search string,
                 u.id,
                 COALESCE(u.name, '') AS name,
                 u.email,
-                CASE u.status
-                    WHEN 'disabled' THEN 'SUSPENDED'
-                    ELSE UPPER(u.status)
-                END AS status,
+                UPPER(u.status) AS status,
                 u.created_at,
                 ARRAY(
                     SELECT UPPER(r.name)
@@ -118,70 +119,89 @@ func (r *Repository) ListUsers(ctx context.Context, role, status, search string,
 	return users, nil
 }
 
-// UpdateUserStatus updates a user's account status using parameterized queries.
-func (r *Repository) UpdateUserStatus(ctx context.Context, userID, status string) (*UserSummary, error) {
-	const query = `
-		UPDATE users
-		SET status = $2, updated_at = NOW()
-		WHERE id::text = $1
-		RETURNING id::text, name, email, role, status, created_at
-	`
-
-	var u UserSummary
-	err := r.db.QueryRow(ctx, query, userID, status).Scan(
-		&u.ID, &u.Name, &u.Email, &u.Role, &u.Status, &u.CreatedAt,
-	)
+// mutateUser serializes admin changes through the admin role row. This makes the
+// last-active-admin check and mutation atomic even when two admins act at once.
+func (r *Repository) mutateUser(ctx context.Context, userID, status, role string) (*UserSummary, error) {
+	tx, err := r.db.Begin(ctx)
 	if err != nil {
-		log.Printf("[req_id=%s] repository.UpdateUserStatus error (user_id=%s): %v", reqIDFromContext(ctx), userID, err)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		return nil, fmt.Errorf("failed to update user status: %w", err)
+		return nil, err
 	}
-
-	return &u, nil
+	defer tx.Rollback(ctx)
+	var adminRoleID int16
+	if err = tx.QueryRow(ctx, `SELECT id FROM roles WHERE name = 'admin' FOR UPDATE`).Scan(&adminRoleID); err != nil {
+		return nil, err
+	}
+	var id int64
+	var currentStatus string
+	var hasAdmin bool
+	err = tx.QueryRow(ctx, `SELECT u.id, u.status, EXISTS (
+		SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id AND ur.role_id = $2
+	) FROM users u WHERE u.id::text = $1 FOR UPDATE`, userID, adminRoleID).Scan(&id, &currentStatus, &hasAdmin)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	removingAdmin := hasAdmin && currentStatus == "active" &&
+		((status != "" && status == "DISABLED") || (role != "" && role != "ADMIN"))
+	if removingAdmin {
+		var activeAdmins int64
+		err = tx.QueryRow(ctx, `SELECT COUNT(*) FROM users u JOIN user_roles ur ON ur.user_id = u.id
+			WHERE ur.role_id = $1 AND u.status = 'active'`, adminRoleID).Scan(&activeAdmins)
+		if err != nil {
+			return nil, err
+		}
+		if activeAdmins <= 1 {
+			return nil, ErrLastAdmin
+		}
+	}
+	if status != "" {
+		_, err = tx.Exec(ctx, `UPDATE users SET status = LOWER($2), updated_at = NOW() WHERE id = $1`, id, status)
+	} else {
+		// A role change selects one primary privilege, while retaining the base buyer role.
+		_, err = tx.Exec(ctx, `DELETE FROM user_roles WHERE user_id = $1
+			AND role_id IN (SELECT id FROM roles WHERE name IN ('admin', 'seller'))`, id)
+		if err == nil {
+			_, err = tx.Exec(ctx, `INSERT INTO user_roles (user_id, role_id)
+			SELECT $1, id FROM roles WHERE name = 'buyer' ON CONFLICT DO NOTHING`, id)
+		}
+		if err == nil && role != "BUYER" {
+			_, err = tx.Exec(ctx, `INSERT INTO user_roles (user_id, role_id)
+			SELECT $1, id FROM roles WHERE name = LOWER($2) ON CONFLICT DO NOTHING`, id, role)
+		}
+		if err == nil {
+			_, err = tx.Exec(ctx, `UPDATE users SET updated_at = NOW() WHERE id = $1`, id)
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	// JWTs contain roles; revoke sessions with the mutation so stale claims cannot survive.
+	if _, err = tx.Exec(ctx, `UPDATE sessions SET revoked_at = NOW()
+		WHERE user_id = $1 AND revoked_at IS NULL`, id); err != nil {
+		return nil, err
+	}
+	const summaryQuery = `SELECT u.id::text, COALESCE(u.name, ''), u.email,
+		COALESCE((SELECT UPPER(r.name) FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+			WHERE ur.user_id = u.id ORDER BY CASE r.name WHEN 'admin' THEN 1 WHEN 'seller' THEN 2 ELSE 3 END LIMIT 1), 'UNASSIGNED'),
+		UPPER(u.status), u.created_at FROM users u WHERE u.id = $1`
+	var user UserSummary
+	if err = tx.QueryRow(ctx, summaryQuery, id).Scan(&user.ID, &user.Name, &user.Email, &user.Role, &user.Status, &user.CreatedAt); err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return &user, nil
 }
 
-// UpdateUserRole updates a user's role while atomically guarding against removing the last remaining ADMIN.
+func (r *Repository) UpdateUserStatus(ctx context.Context, userID, status string) (*UserSummary, error) {
+	return r.mutateUser(ctx, userID, status, "")
+}
+
 func (r *Repository) UpdateUserRole(ctx context.Context, userID, role string) (*UserSummary, error) {
-	const query = `
-		UPDATE users
-		SET role = $2, updated_at = NOW()
-		WHERE id::text = $1
-		  AND (
-		    $2 = 'ADMIN'
-		    OR UPPER(role) <> 'ADMIN'
-		    OR (SELECT COUNT(*) FROM users WHERE UPPER(role) = 'ADMIN') > 1
-		  )
-		RETURNING id::text, name, email, role, status, created_at
-	`
-
-	var u UserSummary
-	err := r.db.QueryRow(ctx, query, userID, role).Scan(
-		&u.ID, &u.Name, &u.Email, &u.Role, &u.Status, &u.CreatedAt,
-	)
-	if err != nil {
-		log.Printf("[req_id=%s] repository.UpdateUserRole error (user_id=%s): %v", reqIDFromContext(ctx), userID, err)
-		if errors.Is(err, pgx.ErrNoRows) {
-			var currentRole string
-			var adminCount int64
-			checkErr := r.db.QueryRow(
-				ctx,
-				`SELECT UPPER(role), (SELECT COUNT(*)::bigint FROM users WHERE UPPER(role) = 'ADMIN') FROM users WHERE id::text = $1`,
-				userID,
-			).Scan(&currentRole, &adminCount)
-			if errors.Is(checkErr, pgx.ErrNoRows) {
-				return nil, ErrNotFound
-			}
-			if checkErr == nil && strings.EqualFold(currentRole, "ADMIN") && !strings.EqualFold(role, "ADMIN") && adminCount <= 1 {
-				return nil, ErrLastAdmin
-			}
-			return nil, ErrNotFound
-		}
-		return nil, fmt.Errorf("failed to update user role: %w", err)
-	}
-
-	return &u, nil
+	return r.mutateUser(ctx, userID, "", role)
 }
 
 // ListSellerApplications fetches seller applications filtered by approval status.
@@ -229,37 +249,44 @@ func (r *Repository) ListSellerApplications(ctx context.Context, status string, 
 	return sellers, nil
 }
 
-// UpdateSellerStatus transitions a seller application status (APPROVED, REJECTED, SUSPENDED).
-func (r *Repository) UpdateSellerStatus(ctx context.Context, sellerID, status, notes string) (*SellerApplication, error) {
-	const query = `
-		UPDATE sellers s
-		SET status = $2, notes = $3, reviewed_at = NOW(), updated_at = NOW()
-		WHERE s.id::text = $1
-		RETURNING
-			s.id::text,
-			s.user_id::text,
-			COALESCE((SELECT u.name FROM users u WHERE u.id::text = s.user_id::text), ''),
-			COALESCE((SELECT u.email FROM users u WHERE u.id::text = s.user_id::text), ''),
-			s.store_name,
-			s.status,
-			COALESCE(s.notes, ''),
-			s.created_at,
-			s.reviewed_at
-	`
-
-	var s SellerApplication
-	err := r.db.QueryRow(ctx, query, sellerID, status, notes).Scan(
-		&s.ID, &s.UserID, &s.UserName, &s.UserEmail, &s.StoreName, &s.Status, &s.Notes, &s.SubmittedAt, &s.ReviewedAt,
-	)
+// UpdateSellerStatus keeps the legacy admin endpoint while using M02's decision workflow.
+func (r *Repository) UpdateSellerStatus(ctx context.Context, sellerID, status, notes, actorID string) (*SellerApplication, error) {
+	applicationID, err := strconv.ParseInt(sellerID, 10, 64)
 	if err != nil {
-		log.Printf("[req_id=%s] repository.UpdateSellerStatus error (seller_id=%s): %v", reqIDFromContext(ctx), sellerID, err)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		return nil, fmt.Errorf("failed to update seller status: %w", err)
+		return nil, ErrNotFound
 	}
-
-	return &s, nil
+	adminID, err := strconv.ParseInt(actorID, 10, 64)
+	if err != nil {
+		return nil, ErrForbiddenIDOR
+	}
+	switch status {
+	case "APPROVED":
+		_, err = r.sellerService.ApproveSellerApplication(ctx, applicationID, adminID)
+	case "REJECTED":
+		_, err = r.sellerService.RejectSellerApplication(ctx, applicationID, adminID, notes)
+	default:
+		return nil, fmt.Errorf("%w: unsupported seller application decision", ErrInvalidInput)
+	}
+	if errors.Is(err, seller.ErrApplicationNotFound) {
+		return nil, ErrNotFound
+	}
+	if errors.Is(err, seller.ErrApplicationNotPending) {
+		return nil, ErrSellerAlreadyDecided
+	}
+	if err != nil {
+		return nil, err
+	}
+	const query = `SELECT s.id::text, s.user_id::text, COALESCE(u.name, ''), COALESCE(u.email, ''),
+		s.store_name, UPPER(s.status), COALESCE(s.decision_reason, ''), s.created_at, s.reviewed_at
+		FROM seller_applications s LEFT JOIN users u ON u.id = s.user_id WHERE s.id = $1`
+	var application SellerApplication
+	err = r.db.QueryRow(ctx, query, applicationID).Scan(&application.ID, &application.UserID,
+		&application.UserName, &application.UserEmail, &application.StoreName, &application.Status,
+		&application.Notes, &application.SubmittedAt, &application.ReviewedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &application, nil
 }
 
 // ListRefunds retrieves refund requests filtered by status using parameterized queries.
@@ -359,20 +386,20 @@ func (r *Repository) ListCategories(ctx context.Context) ([]Category, error) {
 	return categories, nil
 }
 
-// CreateCategory inserts a new category (with an explicit generated id) into the categories table.
-func (r *Repository) CreateCategory(ctx context.Context, categoryID, name, slug, description string, isActive bool) (*Category, error) {
+// CreateCategory lets the BIGSERIAL default allocate the category ID.
+func (r *Repository) CreateCategory(ctx context.Context, name, slug, description string, isActive bool) (*Category, error) {
 	const query = `
-		INSERT INTO categories (id, name, slug, description, is_active)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO categories (name, slug, description, is_active)
+		VALUES ($1, $2, $3, $4)
 		RETURNING id::text, name, slug, COALESCE(description, ''), is_active, created_at
 	`
 
 	var c Category
-	err := r.db.QueryRow(ctx, query, categoryID, name, slug, description, isActive).Scan(
+	err := r.db.QueryRow(ctx, query, name, slug, description, isActive).Scan(
 		&c.ID, &c.Name, &c.Slug, &c.Description, &c.IsActive, &c.CreatedAt,
 	)
 	if err != nil {
-		log.Printf("[req_id=%s] repository.CreateCategory error (id=%s, slug=%s): %v", reqIDFromContext(ctx), categoryID, slug, err)
+		log.Printf("[req_id=%s] repository.CreateCategory error (slug=%s): %v", reqIDFromContext(ctx), slug, err)
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			return nil, ErrCategorySlugExists
@@ -387,7 +414,7 @@ func (r *Repository) CreateCategory(ctx context.Context, categoryID, name, slug,
 func (r *Repository) UpdateCategory(ctx context.Context, categoryID, name, slug, description string, isActive bool) (*Category, error) {
 	const query = `
 		UPDATE categories
-		SET name = $2, slug = $3, description = $4, is_active = $5, updated_at = NOW()
+		SET name = $2, slug = $3, description = $4, is_active = $5
 		WHERE id::text = $1
 		RETURNING id::text, name, slug, COALESCE(description, ''), is_active, created_at
 	`
@@ -430,21 +457,21 @@ func (r *Repository) DeleteCategory(ctx context.Context, categoryID string) erro
 func (r *Repository) GetDashboardCounts(ctx context.Context) (*DashboardCounts, error) {
 	const usersQuery = `
 		SELECT
-			COUNT(*)::bigint AS total,
-			COUNT(*) FILTER (WHERE UPPER(status) = 'ACTIVE')::bigint AS active,
-			COUNT(*) FILTER (WHERE UPPER(status) = 'SUSPENDED')::bigint AS suspended,
-			COUNT(*) FILTER (WHERE UPPER(role) = 'BUYER')::bigint AS buyer_count,
-			COUNT(*) FILTER (WHERE UPPER(role) = 'SELLER')::bigint AS seller_count,
-			COUNT(*) FILTER (WHERE UPPER(role) = 'ADMIN')::bigint AS admin_count
-		FROM users
+			COUNT(DISTINCT u.id)::bigint AS total,
+			COUNT(DISTINCT u.id) FILTER (WHERE u.status = 'active')::bigint AS active,
+			COUNT(DISTINCT u.id) FILTER (WHERE u.status = 'disabled')::bigint AS suspended,
+			COUNT(DISTINCT u.id) FILTER (WHERE r.name = 'buyer')::bigint AS buyer_count,
+			COUNT(DISTINCT u.id) FILTER (WHERE r.name = 'seller')::bigint AS seller_count,
+			COUNT(DISTINCT u.id) FILTER (WHERE r.name = 'admin')::bigint AS admin_count
+		FROM users u LEFT JOIN user_roles ur ON ur.user_id = u.id
+		LEFT JOIN roles r ON r.id = ur.role_id
 	`
 	const sellersQuery = `
 		SELECT
-			COUNT(*) FILTER (WHERE UPPER(status) = 'PENDING')::bigint AS pending,
-			COUNT(*) FILTER (WHERE UPPER(status) = 'APPROVED')::bigint AS approved,
-			COUNT(*) FILTER (WHERE UPPER(status) = 'REJECTED')::bigint AS rejected,
-			COUNT(*) FILTER (WHERE UPPER(status) = 'SUSPENDED')::bigint AS suspended
-		FROM sellers
+			(SELECT COUNT(*) FROM seller_applications WHERE status = 'pending')::bigint AS pending,
+			(SELECT COUNT(*) FROM seller_applications WHERE status = 'approved')::bigint AS approved,
+			(SELECT COUNT(*) FROM seller_applications WHERE status = 'rejected')::bigint AS rejected,
+			(SELECT COUNT(*) FROM shops WHERE status = 'suspended')::bigint AS suspended
 	`
 	const refundsQuery = `
 		SELECT
