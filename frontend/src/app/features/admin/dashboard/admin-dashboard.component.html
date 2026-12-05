@@ -101,7 +101,7 @@
                 Gross verified payments
               </h3>
               <p class="mt-2 font-serif-display text-2xl font-bold tabular-nums text-ink">
-                {{ summary.gross_verified_payments | currencyLkr }}
+                {{ summary.gross_verified_payments | currencyUsd }}
               </p>
             </div>
             <p class="mt-3 text-xs text-ink-secondary">
@@ -118,7 +118,7 @@
                 Completed refunds
               </h3>
               <p class="mt-2 font-serif-display text-2xl font-bold tabular-nums text-red-700">
-                {{ summary.total_refunds | currencyLkr }}
+                {{ summary.total_refunds | currencyUsd }}
               </p>
             </div>
             <p class="mt-3 text-xs text-ink-secondary">
@@ -142,7 +142,7 @@
                 </span>
               </div>
               <p class="mt-2 font-serif-display text-2xl font-bold tabular-nums text-white">
-                {{ summary.net_revenue | currencyLkr }}
+                {{ summary.net_revenue | currencyUsd }}
               </p>
             </div>
             <p class="mt-3 text-xs text-cream-100/80">
@@ -230,14 +230,14 @@
                 {{ pendingRefundStats().count }}
               </span>
               <span class="text-sm font-semibold tabular-nums text-ink-secondary">
-                ({{ pendingRefundStats().totalAmount | currencyLkr }})
+                ({{ pendingRefundStats().totalAmount | currencyUsd }})
               </span>
             </div>
             <p class="mt-1 text-xs text-ink-secondary">
               @if (pendingRefundStats().count === 0) {
                 No pending buyer refund requests in the queue.
               } @else {
-                Total requested: {{ pendingRefundStats().totalAmount | currencyLkr }} across
+                Total requested: {{ pendingRefundStats().totalAmount | currencyUsd }} across
                 {{ pendingRefundStats().count }}
                 {{ pendingRefundStats().count === 1 ? 'request' : 'requests' }}.
               }

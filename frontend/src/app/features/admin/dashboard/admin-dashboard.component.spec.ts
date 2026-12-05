@@ -77,7 +77,7 @@ describe('AdminDashboardComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('renders KPI values, LKR currency amounts, role breakdown, and categories from getDashboardSummary', () => {
+  it('renders KPI values, USD currency amounts, role breakdown, and categories from getDashboardSummary', () => {
     fixture.detectChanges();
 
     expect(mockAdminService.getDashboardSummary).toHaveBeenCalledTimes(1);
@@ -88,9 +88,9 @@ describe('AdminDashboardComponent', () => {
     expect(component.categoryStats()).toEqual({ total: 6, active: 5 });
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('LKR 29,200.00');
-    expect(compiled.textContent).toContain('LKR 28,700.00');
-    expect(compiled.textContent).toContain('LKR 3,900.00');
+    expect(compiled.textContent).toContain('$29,200.00 USD');
+    expect(compiled.textContent).toContain('$28,700.00 USD');
+    expect(compiled.textContent).toContain('$3,900.00 USD');
     expect(compiled.textContent).toContain('Completed refunds');
     expect(compiled.textContent).toMatch(/1\s+completed refund/);
     expect(compiled.textContent).toContain('Pending refunds');
