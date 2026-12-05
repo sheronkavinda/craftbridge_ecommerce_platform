@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AccountApiService } from '../../account/account-api.service';
+import { CartCountService } from '../../../core/cart/cart-count.service';
 import { PaymentsApiService } from '../../payments/payments-api.service';
 import { FILE_SAVER } from '../../payments/shared/browser-actions.tokens';
 import { OrdersApiService } from '../orders-api.service';
@@ -113,6 +115,7 @@ describe('OrderDetailComponent', () => {
       imports: [OrderDetailComponent],
       providers: [
         provideRouter([]),
+        { provide: CartCountService, useValue: { count: signal<number | null>(null), refresh: () => {} } },
         { provide: OrdersApiService, useValue: mockOrdersApi },
         { provide: PaymentsApiService, useValue: mockPaymentsApi },
         { provide: FILE_SAVER, useValue: fileSaverSpy },
