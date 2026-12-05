@@ -4,6 +4,11 @@ import { roleGuard } from '../../core/guards/role.guard';
 
 export const PAYMENTS_ROUTES: Routes = [
   {
+    path: 'test/:attemptId',
+    loadComponent: () =>
+      import('./test-payment/test-payment.component').then((m) => m.TestPaymentComponent),
+  },
+  {
     path: 'redirect/:orderId',
     loadComponent: () =>
       import('./payment-redirect/payment-redirect.component').then(

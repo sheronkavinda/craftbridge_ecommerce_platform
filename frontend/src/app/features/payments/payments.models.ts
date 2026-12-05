@@ -24,6 +24,7 @@ export interface CheckoutDescriptor {
 
 export interface InitiatePaymentResponse {
   attempt_id: string;
+  provider?: string;
   status: PaymentStatus;
   checkout: CheckoutDescriptor;
 }

@@ -73,6 +73,14 @@ describe('PaymentsApiService', () => {
     expect(actual).toEqual(mockPayment);
   });
 
+  it('resolveMockPayment posts only the selected outcome to the buyer endpoint', () => {
+    service.resolveMockPayment('att-001', 'success').subscribe();
+    const req = httpMock.expectOne(`${environment.apiBaseUrl}/me/payments/att-001/mock-resolve`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ outcome: 'success' });
+    req.flush({ data: {} });
+  });
+
   it('listPayments sends page, page_size, and status query params', () => {
     service.listPayments(2, 10, 'SUCCESS').subscribe((res) => {
       expect(res.meta.page).toBe(2);

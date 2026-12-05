@@ -60,7 +60,7 @@
           @if (selectedAddress() && !showNewAddressForm()) { <p class="notice success">✓ Shipping address selected.</p> }
           <div class="customs"><strong>U.S. customs & duties</strong><p>Import duties may apply. Any applicable duties are the buyer's responsibility.</p></div>
         </section>
-        <section class="panel payment-info"><p class="eyebrow">02 / PAYMENT</p><h2>Payment method</h2><div class="pay-method"><span class="pay-mark">P</span><div><strong>PayHere</strong><p>Hosted payment page · Sandbox (test mode)</p></div><span class="pay-selected">Selected</span></div><p class="muted">After your order is created, review the final amount on the payment page before continuing to PayHere. The final shipping charges and order total are determined by the server.</p></section>
+        <section class="panel payment-info"><p class="eyebrow">02 / PAYMENT</p><h2>Payment method</h2><div class="pay-method"><span class="pay-mark">P</span><div><strong>Payment checkout</strong><p>Review your payment after creating the order</p></div><span class="pay-selected">Next step</span></div><p class="muted">After your order is created, review the final amount on the payment page. The final shipping charges and order total are determined by the server.</p></section>
       </div>
       <aside class="panel summary" aria-labelledby="summary-title">
         <header class="section-head"><div><p class="eyebrow">03 / REVIEW</p><h2 id="summary-title">Order summary</h2><p>{{ itemCount() }} {{ itemCount() === 1 ? 'item' : 'items' }} from {{ shopGroups().length }} {{ shopGroups().length === 1 ? 'artisan' : 'artisans' }}</p></div><a class="text-link" routerLink="/cart">Edit cart →</a></header>
@@ -82,9 +82,9 @@
         @if (checkoutError()) {<p class="notice error" role="alert" data-testid="checkout-error-alert">{{ checkoutError() }}</p>}
         @if (paymentHint()) {<p class="notice hint" role="status" id="payment-hint">{{ paymentHint() }}</p>}
         @if (createdOrderId() !== null) {<a class="btn primary pay-button" [routerLink]="['/payments/redirect', createdOrderId()]">Open payment for your order →</a>} @else {
-        <button class="btn primary pay-button" type="button" data-testid="continue-to-payhere-checkout-btn" [disabled]="!canSubmitCheckout()" [attr.aria-describedby]="paymentHint() ? 'payment-hint' : null" (click)="submitCheckout()">{{ submittingCheckout() ? 'Creating order…' : 'Continue to PayHere →' }}</button>
+        <button class="btn primary pay-button" type="button" data-testid="continue-to-payhere-checkout-btn" [disabled]="!canSubmitCheckout()" [attr.aria-describedby]="paymentHint() ? 'payment-hint' : null" (click)="submitCheckout()">{{ submittingCheckout() ? 'Creating order…' : 'Continue to payment →' }}</button>
         }
-        <p class="payment-caption">Hosted payment · PayHere Sandbox</p>
+        <p class="payment-caption">Payment method is shown on the next page</p>
       </aside>
     </div>
   } @else {<div class="panel state"><h2>Your cart is empty.</h2><a routerLink="/shop" class="btn primary">Continue shopping →</a></div>}

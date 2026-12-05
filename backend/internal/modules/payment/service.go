@@ -60,19 +60,21 @@ func (noopTxRunner) RunInTx(ctx context.Context, fn func(txCtx context.Context) 
 // Service implements payment initiation, idempotency/reuse of recent pending attempts, webhook verification,
 // reconciliation of timed-out pending attempts, buyer payment history queries, and seller earnings calculations.
 type Service struct {
-	repo              RepositoryStore
-	txRunner          TxRunner
-	orders            OrderReader
-	salesReader       SellerSalesReader
-	provider          PaymentProvider
-	providers         map[string]PaymentProvider
-	notifier          OrderNotifier
-	auditRecorder     AuditRecorder
-	reconcileAfter    time.Duration
-	attemptTTL        time.Duration
-	commissionPercent int
-	payoutHoldDays    int
-	nowFn             func() time.Time
+	repo                  RepositoryStore
+	txRunner              TxRunner
+	orders                OrderReader
+	salesReader           SellerSalesReader
+	provider              PaymentProvider
+	mockOrderMarker       OrderPaidMarker
+	mockInvalidTransition error
+	providers             map[string]PaymentProvider
+	notifier              OrderNotifier
+	auditRecorder         AuditRecorder
+	reconcileAfter        time.Duration
+	attemptTTL            time.Duration
+	commissionPercent     int
+	payoutHoldDays        int
+	nowFn                 func() time.Time
 }
 
 // NewService creates a new payment service.
@@ -238,6 +240,9 @@ func (s *Service) InitiatePayment(ctx context.Context, actor Actor, orderID stri
 	if err != nil {
 		return nil, err
 	}
+	if existing != nil && existing.Provider != s.provider.Name() {
+		return nil, fmt.Errorf("%w: pending attempt belongs to another checkout provider", ErrOrderNotPayable)
+	}
 
 	if existing != nil && existing.Status == PaymentStatusPending && now.Sub(existing.CreatedAt) < pendingAttemptReuseWindow {
 		attemptRef := existing.ID
@@ -262,6 +267,7 @@ func (s *Service) InitiatePayment(ctx context.Context, actor Actor, orderID stri
 
 		return &InitiatePaymentResponse{
 			AttemptID: existing.ID,
+			Provider:  existing.Provider,
 			Status:    existing.Status,
 			Checkout: CheckoutDescriptor{
 				CheckoutURL: initRes.CheckoutURL,
@@ -308,6 +314,7 @@ func (s *Service) InitiatePayment(ctx context.Context, actor Actor, orderID stri
 
 	return &InitiatePaymentResponse{
 		AttemptID: created.ID,
+		Provider:  created.Provider,
 		Status:    created.Status,
 		Checkout: CheckoutDescriptor{
 			CheckoutURL: initRes.CheckoutURL,

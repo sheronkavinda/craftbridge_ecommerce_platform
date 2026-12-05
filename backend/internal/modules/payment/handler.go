@@ -43,6 +43,35 @@ func (h *Handler) InitiatePayment(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"data": result})
 }
 
+// ResolveMockPayment handles POST /api/v1/me/payments/:id/mock-resolve.
+func (h *Handler) ResolveMockPayment(c *gin.Context) {
+	var body struct {
+		Outcome string `json:"outcome"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "outcome must be success or failure"})
+		return
+	}
+	var outcome PaymentStatus
+	switch strings.ToLower(strings.TrimSpace(body.Outcome)) {
+	case "success":
+		outcome = PaymentStatusSuccess
+	case "failure":
+		outcome = PaymentStatusFailed
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "outcome must be success or failure"})
+		return
+	}
+	actor, reqID := extractVerifiedActor(c)
+	ctx := WithRequestID(c.Request.Context(), reqID)
+	result, err := h.service.ResolveMockPayment(ctx, actor, c.Param("id"), outcome)
+	if err != nil {
+		handleServiceError(c, reqID, err, "failed to resolve test payment")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": result})
+}
+
 // ListBuyerPayments handles GET /api/v1/me/payments.
 func (h *Handler) ListBuyerPayments(c *gin.Context) {
 	actor, reqID := extractVerifiedActor(c)
@@ -251,7 +280,13 @@ func handleServiceError(c *gin.Context, reqID string, err error, fallbackMsg str
 		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 	case errors.Is(err, ErrForbidden):
 		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
-	case errors.Is(err, ErrOrderNotFound), errors.Is(err, ErrAttemptNotFound):
+	case errors.Is(err, ErrMockUnavailable), errors.Is(err, ErrAttemptNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": "payment attempt not found"})
+	case errors.Is(err, ErrNotMockAttempt), errors.Is(err, ErrMockAlreadyResolved):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrAmountMismatch):
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrOrderNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "order not found"})
 	case errors.Is(err, ErrOrderNotPayable):
 		c.JSON(http.StatusConflict, gin.H{"error": "order is not pending payment"})

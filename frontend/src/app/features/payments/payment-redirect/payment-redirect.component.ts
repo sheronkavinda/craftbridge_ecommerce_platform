@@ -8,7 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { InitiatePaymentResponse } from '../payments.models';
 import { PaymentsApiError, PaymentsApiService } from '../payments-api.service';
 import { MoneyPipe } from '../shared/money.pipe';
@@ -34,6 +34,7 @@ export const FORM_SUBMITTER = new InjectionToken<(form: HTMLFormElement) => void
 })
 export class PaymentRedirectComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly paymentsApi = inject(PaymentsApiService);
   private readonly doc = inject(DOCUMENT);
   private readonly submitForm = inject(FORM_SUBMITTER);
@@ -82,6 +83,9 @@ export class PaymentRedirectComponent implements OnInit {
         this.paymentSession.set(res);
         this.persistAttemptId(res.attempt_id);
         this.loading.set(false);
+        if (res.provider === 'local_mock') {
+          void this.router.navigate(['/payments/test', res.attempt_id]);
+        }
       },
       error: (err: unknown) => {
         this.loading.set(false);
@@ -94,7 +98,7 @@ export class PaymentRedirectComponent implements OnInit {
 
   continueToPayHere(): void {
     const session = this.paymentSession();
-    if (!session || !session.checkout) {
+    if (!session || !session.checkout || session.provider === 'local_mock') {
       return;
     }
 
