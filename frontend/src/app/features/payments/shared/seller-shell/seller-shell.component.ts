@@ -1,5 +1,8 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter } from 'rxjs';
 import { AccountApiService } from '../../../account/account-api.service';
 import { buildInitials } from '../payment-labels';
 
@@ -17,9 +20,9 @@ interface SellerNavItem {
   id: SellerNavItemId;
   label: string;
   route: string | null;
+  fragment?: string;
 }
 
-// TODO(member-03): Swap for the shared seller workspace shell when Member 03's layout is merged.
 @Component({
   selector: 'app-seller-shell',
   standalone: true,
@@ -30,25 +33,52 @@ interface SellerNavItem {
 })
 export class SellerShellComponent implements OnInit {
   private readonly accountApi = inject(AccountApiService);
+  private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
 
   readonly activeItem = input<SellerNavItemId>('earnings');
-  readonly mobileMenuOpen = signal<boolean>(false);
+  readonly mobileMenuOpen = signal(false);
+  readonly notice = signal('');
+  private readonly currentUrl = signal(this.router.url);
+  readonly activeNavItem = computed<SellerNavItemId>(() => {
+    const url = this.currentUrl();
+    if (url.split(/[?#]/)[0] === '/seller/dashboard') {
+      const fragment = this.router.parseUrl(url).fragment;
+      if (fragment === 'catalog-title') return 'products';
+      if (fragment === 'shop-settings') return 'shop-settings';
+      return 'dashboard';
+    }
+    return this.activeItem();
+  });
 
-  readonly sellerName = signal<string>(this.readStoredUserName() || 'Seller');
-  readonly sellerEmail = signal<string>('');
+  readonly sellerName = signal(this.readStoredUserName() || 'Seller');
+  readonly sellerEmail = signal('');
   readonly initials = computed(() => buildInitials(this.sellerName()));
+
+  readonly navItems: readonly SellerNavItem[] = [
+    { id: 'dashboard', label: 'Dashboard', route: '/seller/dashboard' },
+    { id: 'products', label: 'My Products', route: '/seller/dashboard', fragment: 'catalog-title' },
+    { id: 'orders', label: 'Orders', route: '/seller/orders' },
+    { id: 'earnings', label: 'Earnings', route: '/payments/seller-earnings' },
+    { id: 'messages', label: 'Messages', route: null },
+    { id: 'reviews', label: 'Reviews', route: null },
+    { id: 'shop-settings', label: 'Shop Settings', route: '/seller/dashboard', fragment: 'shop-settings' },
+    { id: 'account-settings', label: 'Account Settings', route: '/account/profile' },
+  ];
+
+  constructor() {
+    this.router.events
+      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd), takeUntilDestroyed())
+      .subscribe(() => this.currentUrl.set(this.router.url));
+  }
 
   ngOnInit(): void {
     this.accountApi.me().subscribe({
       next: (user) => {
         const name = user.name?.trim();
-        if (name) {
-          this.sellerName.set(name);
-        }
+        if (name) this.sellerName.set(name);
         const email = user.email?.trim();
-        if (email) {
-          this.sellerEmail.set(email);
-        }
+        if (email) this.sellerEmail.set(email);
       },
       error: () => {
         // Keep localStorage user_name fallback when profile lookup fails.
@@ -56,25 +86,30 @@ export class SellerShellComponent implements OnInit {
     });
   }
 
-  private readStoredUserName(): string {
-    if (typeof localStorage === 'undefined') {
-      return '';
+  onNavClick(item: SellerNavItem): void {
+    this.notice.set('');
+    this.mobileMenuOpen.set(false);
+    if (this.router.url.split(/[?#]/)[0] !== '/seller/dashboard') return;
+    if (item.id === 'dashboard') {
+      this.document.defaultView?.scrollTo({ top: 0 });
+    } else if (item.fragment) {
+      const target = this.document.getElementById(item.fragment);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'start' });
     }
-    return (localStorage.getItem('user_name') ?? '').trim();
   }
 
-  readonly navItems: readonly SellerNavItem[] = [
-    { id: 'dashboard', label: 'Dashboard', route: '/seller/dashboard' },
-    { id: 'products', label: 'My Products', route: '/seller/dashboard' },
-    { id: 'orders', label: 'Orders', route: '/seller/orders' },
-    { id: 'earnings', label: 'Earnings', route: '/payments/seller-earnings' },
-    { id: 'messages', label: 'Messages', route: null },
-    { id: 'reviews', label: 'Reviews', route: null },
-    { id: 'shop-settings', label: 'Shop Settings', route: null },
-    { id: 'account-settings', label: 'Account Settings', route: null },
-  ];
+  showComingSoon(item: SellerNavItem): void {
+    this.notice.set(item.label + ' coming soon');
+    this.mobileMenuOpen.set(false);
+  }
 
   toggleMobileMenu(): void {
     this.mobileMenuOpen.update((open) => !open);
+  }
+
+  private readStoredUserName(): string {
+    if (typeof localStorage === 'undefined') return '';
+    return (localStorage.getItem('user_name') ?? '').trim();
   }
 }

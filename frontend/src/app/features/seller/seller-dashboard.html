@@ -1,5 +1,5 @@
-<app-header />
-<main class="workspace">
+<app-seller-shell activeItem="dashboard">
+<div class="workspace">
   <header class="page-head flex flex-wrap items-end justify-between gap-4 mb-6">
     <div><p class="eyebrow">Seller workspace</p><h1>Manage your shop</h1></div>
     <nav class="actions flex flex-wrap items-center gap-2" aria-label="Seller navigation">
@@ -100,4 +100,5 @@
     </div>
   } @else if (busy()) { <p class="notice mt-3 border border-[#e5ded3] rounded-xl p-3 text-[13px] bg-[#ede5d8]" role="status">Loading your shop…</p> }
   @else { <section class="panel min-w-0 bg-[#fffdf9] border border-[#e5ded3] rounded-[22px] empty text-center py-9 px-3"><h2>Unable to load your shop</h2><p role="alert">{{ error() || 'Shop information is unavailable.' }}</p><div class="actions flex flex-wrap items-center gap-2 justify-center"><button type="button" class="btn primary" (click)="load()">Try again</button><a class="btn secondary" routerLink="/seller/application">Check seller application</a></div></section> }
-</main>
+</div>
+</app-seller-shell>
