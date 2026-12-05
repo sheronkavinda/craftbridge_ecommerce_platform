@@ -125,6 +125,9 @@ func (s *Service) HandleWebhook(ctx context.Context, providerName string, input 
 	if attempt == nil {
 		return nil, ErrAttemptNotFound
 	}
+	if attempt.Provider != provider.Name() {
+		return nil, ErrAttemptNotFound
+	}
 
 	resp, _, err := s.applyVerifiedEvent(ctx, attempt, verified, s.nowFn())
 	return resp, err

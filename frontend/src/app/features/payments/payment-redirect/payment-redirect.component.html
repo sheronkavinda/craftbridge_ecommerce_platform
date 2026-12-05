@@ -20,6 +20,8 @@
           <a class="secondary" routerLink="/orders">My orders</a><a class="text-link" routerLink="/shop">Back to shop</a>
         </div>
       </div>
+    } @else if (paymentSession()?.provider === 'local_mock') {
+      <div class="state-card" role="status"><h2>Opening Test Payment</h2><p>No real payment will be sent.</p></div>
     } @else if (paymentSession(); as session) {
       <div class="payment-grid">
         <article class="panel method-panel">

@@ -2,6 +2,7 @@ package config
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -12,6 +13,8 @@ type Config struct {
 	CatalogUploadDir                string
 	Port                            string
 	AppEnv                          string
+	AppEnvExplicit                  bool
+	PaymentGatewayMode              string
 	DBURL                           string
 	JWTSecret                       string
 	JWTExpiryHours                  int
@@ -43,6 +46,7 @@ type Config struct {
 // Load reads configuration from .env files (if present) and environment variables.
 func Load() *Config {
 	loadDotEnv(".env", "backend/.env", "../.env")
+	_, appEnvExplicit := os.LookupEnv("APP_ENV")
 
 	expiryHours := getPositiveIntEnv("JWT_EXPIRY_HOURS", 24)
 	smtpPort := getPositiveIntEnv("SMTP_PORT", 587)
@@ -65,6 +69,8 @@ func Load() *Config {
 		CatalogUploadDir:                getEnv("CATALOG_UPLOAD_DIR", "uploads/catalog"),
 		Port:                            getEnv("PORT", "8080"),
 		AppEnv:                          getEnv("APP_ENV", "development"),
+		AppEnvExplicit:                  appEnvExplicit,
+		PaymentGatewayMode:              getEnv("PAYMENT_GATEWAY_MODE", "payhere"),
 		DBURL:                           getEnv("DB_URL", "postgres://postgres:postgres@localhost:5432/craftbridge?sslmode=disable"),
 		JWTSecret:                       getEnv("JWT_SECRET", "your-super-secret-jwt-key-change-in-production"),
 		JWTExpiryHours:                  expiryHours,
@@ -142,4 +148,25 @@ func getNonNegativeIntEnv(key string, fallback int) int {
 		}
 	}
 	return fallback
+}
+
+// ValidatePaymentGateway rejects unknown gateway modes and limits mock checkout to
+// an explicitly configured development or test environment.
+func (c *Config) ValidatePaymentGateway() error {
+	if c == nil {
+		return fmt.Errorf("payment gateway configuration is missing")
+	}
+	mode := strings.ToLower(strings.TrimSpace(c.PaymentGatewayMode))
+	switch mode {
+	case "", "payhere":
+		return nil
+	case "mock":
+		env := strings.ToLower(strings.TrimSpace(c.AppEnv))
+		if !c.AppEnvExplicit || (env != "development" && env != "test") {
+			return fmt.Errorf("PAYMENT_GATEWAY_MODE=mock requires explicit APP_ENV=development or APP_ENV=test")
+		}
+		return nil
+	default:
+		return fmt.Errorf("unsupported PAYMENT_GATEWAY_MODE %q", c.PaymentGatewayMode)
+	}
 }

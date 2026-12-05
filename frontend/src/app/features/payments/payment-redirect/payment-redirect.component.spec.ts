@@ -1,6 +1,6 @@
 import { PaymentsShellComponent } from '../shared/payments-shell/payments-shell.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { InitiatePaymentResponse } from '../payments.models';
 import { PaymentsApiError, PaymentsApiService } from '../payments-api.service';
@@ -111,6 +111,14 @@ describe('PaymentRedirectComponent', () => {
     }
 
     submittedForm.remove();
+  });
+
+  it('opens the local Test Payment page without submitting a PayHere form', () => {
+    const navigate = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
+    mockPaymentsApi.initiatePayment.and.returnValue(of({ ...mockSession, provider: 'local_mock' }));
+    createComponent();
+    expect(navigate).toHaveBeenCalledWith(['/payments/test', 'att-redirect-001']);
+    expect(formSubmitSpy).not.toHaveBeenCalled();
   });
 
   it('shows accessible 404 message when order is not found', () => {

@@ -300,6 +300,9 @@ func (a *receiptOrderSummaryAdapter) GetOrderSummary(ctx context.Context, orderI
 
 func main() {
 	cfg := config.Load()
+	if err := cfg.ValidatePaymentGateway(); err != nil {
+		log.Fatalf("invalid payment gateway configuration: %v", err)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -344,9 +347,16 @@ func main() {
 	shopMediaHandler := seller.NewShopMediaHandler(sellerRepo, imageStore)
 	imageHandler := catalog.NewImageHandler(catalogRepo, imageStore)
 
-	paymentProvider := payment.NewPayHereSandboxProvider(cfg)
+	payHereProvider := payment.NewPayHereSandboxProvider(cfg)
+	var paymentProvider payment.PaymentProvider = payHereProvider
+	if strings.EqualFold(strings.TrimSpace(cfg.PaymentGatewayMode), "mock") {
+		paymentProvider = payment.LocalMockProvider{}
+		log.Println("WARNING: local Test Payment checkout is enabled; no real checkout is initiated")
+	}
 	paymentRepo := payment.NewRepository(dbPool)
 	paymentService := payment.NewService(paymentRepo, paymentRepo, paymentProvider)
+	paymentService.RegisterProvider("payhere_sandbox", payHereProvider)
+	paymentService.RegisterProvider("payhere", payHereProvider)
 	paymentService.SetReconcileConfig(
 		time.Duration(cfg.PaymentReconcileAfterMinutes)*time.Minute,
 		time.Duration(cfg.PaymentAttemptTTLHours)*time.Hour,
@@ -360,7 +370,7 @@ func main() {
 	refundGateway, _ := refund.SelectRefundGateway(
 		cfg.AppEnv,
 		cfg.RefundGatewayMode,
-		&refundGatewayAdapter{refunder: paymentProvider},
+		&refundGatewayAdapter{refunder: payHereProvider},
 	)
 	refundService := refund.NewService(
 		refundRepo,
@@ -404,6 +414,9 @@ func main() {
 				log.Fatalf("register cart, checkout and shipping routes: %v", err)
 			}
 			paymentService.SetNotifier(payment.NewOrderServiceNotifier(dbPool, orderSvc, order.ErrInvalidTransition))
+			if strings.EqualFold(strings.TrimSpace(cfg.PaymentGatewayMode), "mock") {
+				paymentService.EnableMockCheckout(orderSvc, order.ErrInvalidTransition)
+			}
 
 			seller.RegisterRoutes(v1, sellerHandler, authenticate)
 			seller.RegisterShopMediaRoutes(v1, shopMediaHandler, authenticate)

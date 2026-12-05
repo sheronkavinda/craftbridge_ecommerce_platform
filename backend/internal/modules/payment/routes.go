@@ -19,6 +19,7 @@ func RegisterRoutes(rg *gin.RouterGroup, handler *Handler) {
 	{
 		buyerMe.GET("/payments", handler.ListBuyerPayments)
 		buyerMe.GET("/payments/:id", handler.GetBuyerPayment)
+		buyerMe.POST("/payments/:id/mock-resolve", handler.ResolveMockPayment)
 	}
 
 	adminPayments := rg.Group("/admin/payments")

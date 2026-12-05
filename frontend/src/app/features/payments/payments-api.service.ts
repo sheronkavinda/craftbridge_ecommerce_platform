@@ -63,6 +63,16 @@ export class PaymentsApiService {
       );
   }
 
+  resolveMockPayment(id: string, outcome: 'success' | 'failure'): Observable<BuyerPayment> {
+    const trimmedId = encodeURIComponent(id.trim());
+    return this.http
+      .post<ApiEnvelope<BuyerPayment>>(`${this.baseUrl}/me/payments/${trimmedId}/mock-resolve`, { outcome })
+      .pipe(
+        map((res) => res.data),
+        catchError((err) => this.handleError(err)),
+      );
+  }
+
   listPayments(
     page = 1,
     pageSize = 20,

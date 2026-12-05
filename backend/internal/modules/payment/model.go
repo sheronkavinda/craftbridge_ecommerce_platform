@@ -102,6 +102,7 @@ type CheckoutDescriptor struct {
 // InitiatePaymentResponse represents the payload returned by POST /api/v1/orders/:id/payments.
 type InitiatePaymentResponse struct {
 	AttemptID string             `json:"attempt_id"`
+	Provider  string             `json:"provider"`
 	Status    PaymentStatus      `json:"status"`
 	Checkout  CheckoutDescriptor `json:"checkout"`
 }
