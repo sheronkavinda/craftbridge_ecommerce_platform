@@ -1,9 +1,10 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe, DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, firstValueFrom, forkJoin, of } from 'rxjs';
-import { Header } from '../../shared/components/header/header';
+import { SellerShellComponent } from '../payments/shared/seller-shell/seller-shell.component';
 import { SellerApi, errorText } from './seller-api.service';
 import { SellerThumbnail } from './seller-thumbnail';
 import { Dashboard, Product, Shop } from './seller.models';
@@ -14,7 +15,7 @@ type PendingImage = { file: File; url: string };
 
 @Component({
   standalone: true,
-  imports: [Header, RouterLink, FormsModule, DecimalPipe, SellerThumbnail],
+  imports: [SellerShellComponent, RouterLink, FormsModule, DecimalPipe, SellerThumbnail],
   templateUrl: './seller-dashboard.html',
   styleUrl: './seller-dashboard.css',
 })
@@ -26,6 +27,8 @@ export class SellerDashboard implements OnInit, OnDestroy {
   readonly error = signal('');
   readonly message = signal('');
   private readonly document = inject(DOCUMENT);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   readonly categoryNames = signal<Record<number, string>>({});
   readonly search = signal('');
   readonly filter = signal<Filter>('all');
@@ -69,7 +72,18 @@ export class SellerDashboard implements OnInit, OnDestroy {
   email = '';
   private destroyed = false;
 
-  ngOnInit() { void this.load(); }
+  ngOnInit() {
+    this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(fragment => {
+      if (fragment) setTimeout(() => this.scrollToSection(fragment));
+    });
+    void this.load().then(() => setTimeout(() => this.scrollToSection(this.route.snapshot.fragment)));
+  }
+  private scrollToSection(fragment: string | null) {
+    if (this.destroyed || (fragment !== 'catalog-title' && fragment !== 'shop-settings')) return;
+    const target = this.document.getElementById(fragment);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start' });
+  }
   ngOnDestroy() {
     this.destroyed = true;
     for (const kind of ['profile', 'banner'] as const) {

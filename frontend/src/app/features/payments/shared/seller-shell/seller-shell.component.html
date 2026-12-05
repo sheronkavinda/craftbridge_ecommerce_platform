@@ -1,7 +1,7 @@
 <div class="min-h-screen flex bg-cream text-ink font-sans">
   <!-- Desktop Left Navy Sidebar (>= 1024px) -->
   <aside
-    class="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 bg-navy text-white"
+    class="seller-sidebar hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 bg-navy text-white"
     data-testid="seller-sidebar"
   >
     <div class="px-5 py-5 border-b border-white/10">
@@ -28,12 +28,14 @@
             @if (item.route) {
               <a
                 [routerLink]="item.route"
+                [fragment]="item.fragment"
+                (click)="onNavClick(item)"
                 data-testid="seller-nav-item"
                 [attr.data-nav-id]="item.id"
-                [attr.aria-current]="activeItem() === item.id ? 'page' : null"
+                [attr.aria-current]="activeNavItem() === item.id ? 'page' : null"
                 class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 [class]="
-                  activeItem() === item.id
+                  activeNavItem() === item.id
                     ? 'bg-terracotta text-white font-semibold shadow-xs'
                     : 'text-white/80 hover:bg-white/10 hover:text-white'
                 "
@@ -41,14 +43,15 @@
                 <span>{{ item.label }}</span>
               </a>
             } @else {
-              <a
-                href="#"
+              <button
+                type="button"
+                (click)="showComingSoon(item)"
                 data-testid="seller-nav-item"
                 [attr.data-nav-id]="item.id"
-                class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                class="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 <span>{{ item.label }}</span>
-              </a>
+              </button>
             }
           </li>
         }
@@ -134,18 +137,26 @@
                 @if (item.route) {
                   <a
                     [routerLink]="item.route"
+                    [fragment]="item.fragment"
+                    (click)="onNavClick(item)"
+                    data-testid="seller-mobile-nav-item"
+                    [attr.data-nav-id]="item.id"
+                    [attr.aria-current]="activeNavItem() === item.id ? 'page' : null"
                     class="block rounded-lg px-3 py-2 text-xs font-semibold"
-                    [class]="activeItem() === item.id ? 'bg-terracotta text-white' : 'text-white/80 hover:bg-white/10'"
+                    [class]="activeNavItem() === item.id ? 'bg-terracotta text-white' : 'text-white/80 hover:bg-white/10'"
                   >
                     {{ item.label }}
                   </a>
                 } @else {
-                  <a
-                    href="#"
-                    class="block rounded-lg px-3 py-2 text-xs font-medium text-white/80 hover:bg-white/10"
+                  <button
+                    type="button"
+                    (click)="showComingSoon(item)"
+                    [attr.data-nav-id]="item.id"
+                    data-testid="seller-mobile-nav-item"
+                    class="block w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-white/80 hover:bg-white/10 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     {{ item.label }}
-                  </a>
+                  </button>
                 }
               </li>
             }
@@ -156,6 +167,9 @@
 
     <!-- Main Content Area -->
     <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      @if (notice()) {
+        <p role="status" class="mb-5 rounded-xl border border-line bg-cream-100 px-4 py-3 text-sm font-medium text-navy">{{ notice() }}</p>
+      }
       <ng-content />
     </main>
   </div>
