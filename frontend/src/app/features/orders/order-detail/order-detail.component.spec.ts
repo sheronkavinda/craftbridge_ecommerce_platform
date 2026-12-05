@@ -197,4 +197,23 @@ describe('OrderDetailComponent', () => {
     expect(mockOrdersApi.cancelOrder).toHaveBeenCalledWith(42);
     expect(mockOrdersApi.getOrder).toHaveBeenCalledTimes(2);
   });
+
+  it('offers a review link only for items in their own delivered seller suborder', () => {
+    mockOrdersApi.getOrder.and.returnValue(of({
+      ...baseOrder,
+      seller_orders: [
+        { ...baseOrder.seller_orders[0], status: 'delivered' },
+        { ...baseOrder.seller_orders[1], status: 'processing' },
+      ],
+    }));
+    mockOrdersApi.getTracking.and.returnValue(of([]));
+
+    fixture.detectChanges();
+
+    const cards = fixture.nativeElement.querySelectorAll('[data-testid="shipment-card"]') as NodeListOf<HTMLElement>;
+    const link = cards[0].querySelector('a[href*="/review"]') as HTMLAnchorElement;
+    expect(link.textContent).toContain('Write a review');
+    expect(link.getAttribute('href')).toContain('/products/501/review?order_item_id=1');
+    expect(cards[1].querySelector('a[href*="/review"]')).toBeNull();
+  });
 });

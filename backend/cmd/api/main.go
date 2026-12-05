@@ -21,6 +21,7 @@ import (
 	"craftbridge/backend/internal/modules/receipt"
 	"craftbridge/backend/internal/modules/refund"
 	"craftbridge/backend/internal/modules/report"
+	"craftbridge/backend/internal/modules/review"
 	"craftbridge/backend/internal/modules/seller"
 	"craftbridge/backend/internal/modules/storefront"
 	"craftbridge/backend/internal/modules/wishlist"
@@ -332,6 +333,7 @@ func main() {
 	catalogRepo := catalog.NewRepository(dbPool)
 	catalogService := catalog.NewService(catalogRepo)
 	catalogHandler := catalog.NewHandler(catalogService)
+	reviewHandler := review.NewHandler(review.NewService(review.NewRepository(dbPool)))
 	adminHandler.SetProductModerator(catalogService)
 
 	catalogUploadDir := cfg.CatalogUploadDir
@@ -407,6 +409,7 @@ func main() {
 			seller.RegisterShopMediaRoutes(v1, shopMediaHandler, authenticate)
 			seller.RegisterAdminRoutes(v1, sellerHandler, authenticate, platformhttp.RequireAdminRole())
 			catalog.RegisterRoutes(v1, catalogHandler, authenticate)
+			review.RegisterRoutes(v1, reviewHandler)
 			catalog.RegisterInventoryRoutes(v1, catalogHandler, authenticate)
 			catalog.RegisterImageRoutes(v1, imageHandler, authenticate)
 

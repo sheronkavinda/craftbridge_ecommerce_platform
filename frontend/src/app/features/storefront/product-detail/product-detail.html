@@ -51,7 +51,41 @@
         <section class="maker"><div class="maker-image">@if (item.shop?.profile_image_url && !logoFailed()) { <img [src]="mediaUrl(item.shop?.profile_image_url ?? null)" [alt]="item.sellerName" (error)="logoFailed.set(true)" /> } @else { <img src="/images/craftbridge-logo.svg" alt="" /> }</div><div class="maker-text"><p class="eyebrow">MEET THE MAKER</p><h2>{{ item.sellerName }}</h2>@if (item.shop?.description; as description) { <p>{{ description }}</p> } @if (item.shop; as shop) { <a class="seller-link" [routerLink]="['/artisans',shop.slug]">Visit storefront →</a> } @else { <a class="seller-link" routerLink="/artisans">Explore artisans →</a> }</div></section>
       </section>
     </div>
-    <section class="details"><div><p class="eyebrow">GOOD TO KNOW</p><h2>About this piece.</h2><p>Product information provided by the seller.</p></div><div class="details-body"><details open><summary>Product details</summary><p>{{ item.description.trim() || 'No further details have been supplied.' }}</p>@if (item.category) { <p><strong>Category:</strong> {{ item.category }}</p> }</details><details><summary>Delivery and returns</summary><p>Shipping charges are calculated at checkout. Product-specific processing times, delivery estimates and return terms have not been provided here.</p></details><details><summary>Customer reviews</summary><p>Customer review information is not available for this product here.</p></details></div></section>
+    <section class="details"><div><p class="eyebrow">GOOD TO KNOW</p><h2>About this piece.</h2><p>Product information provided by the seller.</p></div><div class="details-body"><details open><summary>Product details</summary><p>{{ item.description.trim() || 'No further details have been supplied.' }}</p>@if (item.category) { <p><strong>Category:</strong> {{ item.category }}</p> }</details><details><summary>Delivery and returns</summary><p>Shipping charges are calculated at checkout. Product-specific processing times, delivery estimates and return terms have not been provided here.</p></details><details open><summary>Customer reviews</summary>
+      @if (reviewsLoading()) {
+        <p role="status">Loading reviews…</p>
+      } @else if (reviewsError()) {
+        <p role="alert">{{ reviewsError() }}</p>
+        <button type="button" (click)="retryReviews()">Retry reviews</button>
+      } @else if (reviews(); as reviewPage) {
+        @if (reviewPage.review_count === 0) {
+          <p>No reviews yet.</p>
+        } @else {
+          <div class="reviews-overview">
+            <div class="reviews-average"><span class="reviews-label">Average rating</span><strong>{{ reviewPage.average_rating }}</strong><span>out of 5</span></div>
+            <div class="reviews-count"><strong>{{ reviewPage.review_count }}</strong><span>{{ reviewPage.review_count === 1 ? 'review' : 'reviews' }}</span></div>
+          </div>
+          <div class="review-list">
+            @for (review of reviewPage.items; track review.id) {
+              <article class="review-card">
+                <div class="review-card-head">
+                  <span class="review-rating" role="img" [attr.aria-label]="review.rating + ' out of 5 stars'">
+                    <span class="review-stars" aria-hidden="true">
+                      @for (star of [1, 2, 3, 4, 5]; track star) {
+                        <span class="review-star" [class.review-star--filled]="star <= review.rating" [class.review-star--outline]="star > review.rating">{{ star <= review.rating ? '★' : '☆' }}</span>
+                      }
+                    </span>
+                  </span>
+                  <time [attr.datetime]="review.created_at">{{ review.created_at | date:'mediumDate' }}</time>
+                </div>
+                <h3>{{ review.title }}</h3>
+                <p class="review-comment">{{ review.text }}</p>
+              </article>
+            }
+          </div>
+        }
+      }
+    </details></div></section>
     <section class="more"><div><p class="eyebrow">KEEP EXPLORING</p><h2>Find more pieces to love.</h2><p>Discover more creations from independent makers.</p></div><a routerLink="/shop" class="primary">Continue shopping →</a></section>
   }
 </main>
