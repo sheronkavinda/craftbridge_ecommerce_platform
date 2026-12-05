@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AccountApiService } from '../../account/account-api.service';
+import { CartCountService } from '../../../core/cart/cart-count.service';
 import { OrdersApiError, OrdersApiService } from '../orders-api.service';
 import { OrdersListComponent } from './orders-list.component';
 
@@ -16,6 +18,7 @@ describe('OrdersListComponent', () => {
       imports: [OrdersListComponent],
       providers: [
         provideRouter([]),
+        { provide: CartCountService, useValue: { count: signal<number | null>(null), refresh: () => {} } },
         { provide: OrdersApiService, useValue: mockOrdersApi },
         {
           provide: AccountApiService,

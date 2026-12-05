@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
+import { CartCountService } from '../../../core/cart/cart-count.service';
 import { AuthResponse } from '../../../core/auth/auth.models';
 import { LoginComponent } from './login.component';
 
@@ -12,12 +14,14 @@ describe('LoginComponent', () => {
 
   beforeEach(async () => {
     returnUrl = null;
-    auth = jasmine.createSpyObj<AuthService>('AuthService', ['login']);
+    auth = jasmine.createSpyObj<AuthService>('AuthService', ['login', 'isLoggedIn']);
+    auth.isLoggedIn.and.returnValue(false);
     await TestBed.configureTestingModule({
       imports: [LoginComponent],
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: auth },
+        { provide: CartCountService, useValue: { count: signal<number | null>(null), refresh: () => {} } },
         { provide: ActivatedRoute, useValue: {
           snapshot: { queryParamMap: { get: (key: string) => key === 'returnUrl' ? returnUrl : null } },
         } },
