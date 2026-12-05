@@ -61,8 +61,10 @@ Platform net revenue is gross successful payments minus completed refunds. The s
 
 From `backend`, run `go build ./...`, `go vet ./...`, and `go test ./...`. From `frontend`, run `npm run build` and `npm test -- --watch=false --browsers=ChromeHeadless` when Chrome is available. From the repository root, run `git diff --check`. SQL integration checks must use a disposable migrated database and never `craftbridge_int`.
 
+From the repository root, run the Admin browser journeys with `npx playwright test tests/e2e/admin.spec.ts`. These tests use deterministic Playwright route responses for the admin and session APIs; they exercise the Angular navigation, filters, rendered amounts, CSV export actions, and buyer guard without a database.
+
 ## Remaining work
 
 - Add Admin Order detail, Reported Products, and review moderation in later PRs.
 - Make audit writes reliable and cover seller, catalog, and fulfilment mutations.
-- Add admin E2E coverage, CI, Docker, a complete OpenAPI description, and an admin seed if the team requires one. The older `06_admin_reporting_audit.md` refers to a seed file that is not present.
+- Add CI, Docker, a complete OpenAPI description, and an admin seed if the team requires one. The older `06_admin_reporting_audit.md` refers to a seed file that is not present.

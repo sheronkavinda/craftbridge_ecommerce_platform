@@ -25,6 +25,8 @@ declare module '@playwright/test' {
     first(): Locator;
     nth(index: number): Locator;
     locator(selector: string): Locator;
+    getByRole(role: string, options?: { name?: string | RegExp; exact?: boolean }): Locator;
+    getByText(text: string | RegExp, options?: { exact?: boolean }): Locator;
     click(): Promise<void>;
     fill(value: string): Promise<void>;
     selectOption(value: string): Promise<string[]>;
