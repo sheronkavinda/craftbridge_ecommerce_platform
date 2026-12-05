@@ -1,38 +1,39 @@
 <app-header />
-<main class="grid min-h-[calc(100vh-82px)] bg-[#F7F3EE] lg:grid-cols-2">
-  <section class="hidden lg:block">
-    <img src="/images/hero-craftbridge.jpg" alt="Handmade CraftBridge products"
-      class="h-full min-h-[620px] w-full object-cover" />
-  </section>
-  <section class="flex items-center justify-center px-6 py-12">
-    <form [formGroup]="form" (ngSubmit)="submit()"
-      class="w-full max-w-md rounded-2xl border border-[#E8E1D8] bg-white p-8 shadow-sm">
-      <p class="cb-final-eyebrow">CRAFTBRIDGE ACCOUNT</p>
-<h1 class="mt-2 font-serif text-4xl font-bold text-[#14213A]">Sign <em>in.</em></h1>
-      <label class="mt-8 block text-sm font-semibold text-[#14213A]">Email
-        <input formControlName="email" type="email" autocomplete="email" required
-          class="mt-2 w-full rounded-md border border-[#D9D1C5] px-4 py-3 outline-none focus:border-[#B6502C]" />
+<main class="login-page">
+  <section class="login-panel" aria-labelledby="login-title">
+    <div class="login-art" aria-hidden="true">
+      <img src="/images/hero-craftbridge.jpg" alt="" />
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="login-form">
+      <p class="login-eyebrow">CraftBridge account</p>
+      <h1 id="login-title" class="login-title">Sign <em>in.</em></h1>
+
+      <label class="login-label">Email
+        <input formControlName="email" type="email" autocomplete="email" required class="login-input" />
       </label>
       @if (form.controls.email.touched && form.controls.email.invalid) {
-        <p class="mt-1 text-sm text-red-700">
+        <p class="login-field-error">
           {{ form.controls.email.hasError('required') ? 'Enter your email address.' : 'Enter a valid email address.' }}
         </p>
       }
-      <label class="mt-5 block text-sm font-semibold text-[#14213A]">Password
-        <input formControlName="password" type="password" autocomplete="current-password" required
-          class="mt-2 w-full rounded-md border border-[#D9D1C5] px-4 py-3 outline-none focus:border-[#B6502C]" />
+
+      <label class="login-label">Password
+        <input formControlName="password" type="password" autocomplete="current-password" required class="login-input" />
       </label>
       @if (form.controls.password.touched && form.controls.password.hasError('required')) {
-        <p class="mt-1 text-sm text-red-700">Enter your password.</p>
+        <p class="login-field-error">Enter your password.</p>
       }
-      @if (error) { <p role="alert" class="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p> }
-      <button type="submit" [disabled]="loading"
-        class="mt-6 w-full rounded-md bg-[#B6502C] px-5 py-3 font-semibold text-white disabled:opacity-60">
+
+      @if (error) { <p role="alert" class="login-alert">{{ error }}</p> }
+
+      <button type="submit" [disabled]="loading" class="login-submit">
         {{ loading ? 'Signing in...' : 'Sign in' }}
       </button>
-      <div class="mt-5 flex justify-between text-sm">
-        <a routerLink="/forgot-password" class="text-[#B6502C] hover:underline">Forgot password?</a>
-        <a routerLink="/register" class="font-semibold text-[#14213A] hover:underline">Create account</a>
+
+      <div class="login-links">
+        <a routerLink="/forgot-password">Forgot password?</a>
+        <a routerLink="/register">Create account</a>
       </div>
     </form>
   </section>

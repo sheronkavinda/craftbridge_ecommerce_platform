@@ -31,6 +31,25 @@ describe('LoginComponent', () => {
     fixture.detectChanges();
   });
 
+  it('keeps labeled autofill fields and recovery links in the sign-in panel', () => {
+    const panel: HTMLElement = fixture.nativeElement.querySelector('.login-panel');
+    const labels = Array.from(panel.querySelectorAll('label'));
+    const email = panel.querySelector<HTMLInputElement>('input[formControlName="email"]');
+    const password = panel.querySelector<HTMLInputElement>('input[formControlName="password"]');
+    const links = Array.from(panel.querySelectorAll<HTMLAnchorElement>('.login-links a'));
+
+    expect(panel.querySelector('h1')?.textContent).toContain('Sign in.');
+    expect(labels.map((label) => label.textContent?.trim())).toEqual(['Email', 'Password']);
+    expect(email?.getAttribute('autocomplete')).toBe('email');
+    expect(password?.getAttribute('autocomplete')).toBe('current-password');
+    expect(panel.querySelector<HTMLImageElement>('.login-art img')?.getAttribute('src'))
+      .toBe('/images/hero-craftbridge.jpg');
+    expect(links.map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+      ['Forgot password?', '/forgot-password'],
+      ['Create account', '/register'],
+    ]);
+  });
+
   it('explains invalid fields instead of silently ignoring submission', () => {
     fixture.componentInstance.submit();
     fixture.detectChanges();
