@@ -23,8 +23,11 @@ const CATEGORY_IMAGES: Readonly<Record<string, string>> = {
   jewelry: '/images/category-jewelry.jpg',
   'home-decor': '/images/category-home-decor.jpg',
   textiles: '/images/category-textiles.jpg',
-  art: '/images/category-art.jpg',
+  art: '/images/category-art.png',
+  artss: '/images/category-art.png',
   gifts: '/images/category-gifts.jpg',
+  pottery: '/images/category-pottery.png',
+  ring: '/images/category-ring.png',
 };
 
 @Component({
