@@ -17,9 +17,9 @@ import {
   formatCsvRangeSuffix,
 } from '../../../shared/csv.util';
 import {
-  CurrencyLkrPipe,
-  formatCurrencyLkr,
-} from '../../../shared/pipes/currency-lkr.pipe';
+  CurrencyUsdPipe,
+  formatCurrencyUsd,
+} from '../../../shared/pipes/currency-usd.pipe';
 import {
   DailyRevenuePoint,
   RevenueSummary,
@@ -59,7 +59,7 @@ export interface ChartYTick {
 @Component({
   selector: 'app-admin-reports',
   standalone: true,
-  imports: [CommonModule, FormsModule, CurrencyLkrPipe],
+  imports: [CommonModule, FormsModule, CurrencyUsdPipe],
   templateUrl: './reports.component.html',
   styleUrl: './reports.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -176,7 +176,7 @@ export class ReportsComponent implements OnInit {
       yTicks.push({
         value: val,
         y: this.padTop + ratio * plotHeight,
-        label: this.formatAbbreviatedLkr(val),
+        label: this.formatAbbreviatedUsd(val),
       });
     }
 
@@ -227,7 +227,7 @@ export class ReportsComponent implements OnInit {
     const first = pts[0];
     const last = pts[pts.length - 1];
     const totalNet = pts.reduce((acc, p) => acc + (Number(p.net_revenue) || 0), 0);
-    return `Daily revenue bar chart from ${first.date} to ${last.date} (${pts.length} days). Total net revenue across plotted days is ${formatCurrencyLkr(totalNet)}.`;
+    return `Daily revenue bar chart from ${first.date} to ${last.date} (${pts.length} days). Total net revenue across plotted days is ${formatCurrencyUsd(totalNet)}.`;
   });
 
   readonly sortedSellers = computed<SellerSalesReport[]>(() => {
@@ -443,7 +443,7 @@ export class ReportsComponent implements OnInit {
       return;
     }
 
-    const headers = ['date', 'verified_payments', 'refunds', 'net_revenue'];
+    const headers = ['date', 'verified_payments_usd', 'refunds_usd', 'net_revenue_usd'];
     const rows = points.map((pt) => [
       pt.date,
       Number(pt.verified_payments) || 0,
@@ -466,9 +466,9 @@ export class ReportsComponent implements OnInit {
       'seller_id',
       'store_name',
       'order_count',
-      'verified_payments',
-      'refunds',
-      'net_revenue',
+      'verified_payments_usd',
+      'refunds_usd',
+      'net_revenue_usd',
     ];
     const rows = sellers.map((s) => [
       s.seller_id,
@@ -484,18 +484,18 @@ export class ReportsComponent implements OnInit {
     downloadCsvFile(`craftbridge-seller-revenue_${suffix}.csv`, csv);
   }
 
-  formatAbbreviatedLkr(value: number): string {
+  formatAbbreviatedUsd(value: number): string {
     const num = Number(value) || 0;
     const sign = num < 0 ? '-' : '';
     const abs = Math.abs(num);
 
     if (abs >= 1_000_000) {
-      return `${sign}LKR ${(abs / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+      return `${sign}$${(abs / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
     }
     if (abs >= 1_000) {
-      return `${sign}LKR ${(abs / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+      return `${sign}$${(abs / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
     }
-    return `${sign}LKR ${abs.toFixed(0)}`;
+    return `${sign}$${abs.toFixed(0)}`;
   }
 
   private validateDateInputs(from: string, to: string): boolean {

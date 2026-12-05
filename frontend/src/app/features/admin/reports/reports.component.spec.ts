@@ -91,8 +91,11 @@ describe('ReportsComponent', () => {
     });
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('LKR 29,200.00');
-    expect(compiled.textContent).toContain('LKR 28,700.00');
+    expect(compiled.textContent).toContain('$29,200.00 USD');
+    expect(compiled.textContent).toContain('$28,700.00 USD');
+    expect(compiled.querySelector('table.sr-only caption')?.textContent).toContain('USD');
+    expect(compiled.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toContain('$20,300.00 USD');
+    expect(component.chartLayout().yTicks.some((tick) => tick.label.startsWith('$'))).toBeTrue();
     expect(compiled.textContent).toContain('Completed refunds');
     expect(compiled.textContent).toMatch(/1\s+completed refund/);
     expect(compiled.textContent).not.toContain('Approved refunds');
@@ -105,6 +108,29 @@ describe('ReportsComponent', () => {
     component.onFromDateChange('2026-11-15');
     component.onToDateChange('2026-11-10');
     expect(component.dateValidationError()).toContain('From date must be on or before To date');
+  });
+
+  it('identifies USD in both CSV exports while keeping amount cells numeric', async () => {
+    fixture.detectChanges();
+    const createObjectUrl = spyOn(URL, 'createObjectURL').and.returnValue('blob:report-test');
+    spyOn(URL, 'revokeObjectURL');
+    spyOn(HTMLAnchorElement.prototype, 'click');
+
+    component.exportDailyRevenueCsv();
+    const daily = await (createObjectUrl.calls.mostRecent().args[0] as Blob).text();
+    expect(daily.replace(/^\uFEFF/, '').split('\r\n')).toEqual([
+      'date,verified_payments_usd,refunds_usd,net_revenue_usd',
+      '2026-11-11,12500,0,12500',
+      '2026-11-13,8300,500,7800',
+    ]);
+
+    component.exportSellerRevenueCsv();
+    const sellers = await (createObjectUrl.calls.mostRecent().args[0] as Blob).text();
+    expect(sellers.replace(/^\uFEFF/, '').split('\r\n')).toEqual([
+      'seller_id,store_name,order_count,verified_payments_usd,refunds_usd,net_revenue_usd',
+      'seller-001,Sunil Wood Crafts,3,26100,500,25600',
+      'seller-002,Amali Handlooms,1,3100,0,3100',
+    ]);
   });
 
   it('isolates section failures so one failing report endpoint does not hide other sections', () => {

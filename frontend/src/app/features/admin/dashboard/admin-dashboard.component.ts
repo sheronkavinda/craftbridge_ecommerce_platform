@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { CurrencyLkrPipe } from '../../../shared/pipes/currency-lkr.pipe';
+import { CurrencyUsdPipe } from '../../../shared/pipes/currency-usd.pipe';
 import {
   AuditLog,
   DashboardCategoryStats,
@@ -24,7 +24,7 @@ import { AdminService } from '../admin.service';
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, CurrencyLkrPipe],
+  imports: [CommonModule, RouterLink, CurrencyUsdPipe],
   templateUrl: './admin-dashboard.component.html',
   styleUrl: './admin-dashboard.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
