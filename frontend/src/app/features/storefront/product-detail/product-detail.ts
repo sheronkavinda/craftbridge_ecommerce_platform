@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,6 +9,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { Header } from '../../../shared/components/header/header';
 import { PublicShop, StorefrontApi } from '../services/storefront-api';
 import { WishlistApi } from '../services/wishlist-api';
+import { PublicReviews, ReviewApi } from '../services/review-api';
 
 interface GalleryImage { url: string; alt: string; }
 interface ProductDetailData {
@@ -32,12 +33,13 @@ function readCatalogProduct(response: unknown) {
     description: 'description' in p && typeof p.description === 'string' ? p.description : '' };
 }
 
-@Component({ selector: 'app-product-detail', standalone: true, imports: [Header, RouterLink],
+@Component({ selector: 'app-product-detail', standalone: true, imports: [Header, RouterLink, DatePipe, DecimalPipe],
   templateUrl: './product-detail.html', styleUrl: './product-detail.scss' })
 export class ProductDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(StorefrontApi);
   private readonly wishlistApi = inject(WishlistApi);
+  private readonly reviewApi = inject(ReviewApi);
   private readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
@@ -59,6 +61,9 @@ export class ProductDetail implements OnInit {
   readonly isWishlisted = signal(false);
   readonly wishlistMessage = signal('');
   readonly signInRequired = signal(false);
+  readonly reviews = signal<PublicReviews | null>(null);
+  readonly reviewsLoading = signal(false);
+  readonly reviewsError = signal('');
   readonly maximum = computed(() => Math.min(this.product()?.stockQuantity ?? 0, 99));
   readonly selectedImage = computed(() => this.product()?.images[this.selectedImageIndex()] ?? null);
   readonly subtotal = computed(() => (this.product()?.price ?? 0) * this.quantity());
@@ -71,6 +76,7 @@ export class ProductDetail implements OnInit {
         this.selectedImageIndex.set(0); this.failedImages.set(new Set()); this.logoFailed.set(false);
         this.quantity.set(1); this.cartPending.set(false); this.cartMessage.set(''); this.cartSuccess.set(false);
         this.wishlistLoading.set(false); this.wishlistReady.set(false); this.isWishlisted.set(false);
+        this.reviews.set(null); this.reviewsLoading.set(false); this.reviewsError.set('');
         this.wishlistMessage.set(''); this.signInRequired.set(false);
         if (!id) { this.error.set('Invalid product ID.'); this.loading.set(false); return EMPTY; }
         return this.api.getProductById(id).pipe(
@@ -89,8 +95,22 @@ export class ProductDetail implements OnInit {
           })
         );
       }), takeUntilDestroyed(this.destroyRef)
-    ).subscribe(p => { this.product.set(p); this.loading.set(false); this.loadWishlist(); });
+    ).subscribe(p => { this.product.set(p); this.loading.set(false); this.loadWishlist(); this.loadReviews(p.id); });
   }
+  loadReviews(productId: string): void {
+    this.reviewsLoading.set(true); this.reviewsError.set('');
+    this.reviewApi.list(productId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: reviews => {
+        if (this.product()?.id !== productId) return;
+        this.reviews.set(reviews); this.reviewsLoading.set(false);
+      },
+      error: () => {
+        if (this.product()?.id !== productId) return;
+        this.reviewsLoading.set(false); this.reviewsError.set('Could not load reviews. Please try again.');
+      },
+    });
+  }
+  retryReviews(): void { const id = this.product()?.id; if (id) this.loadReviews(id); }
   reload(): void { if (!this.loading()) this.retry.next(this.productId ?? ''); }
   mediaUrl(path: string | null): string {
     if (!path) return '';

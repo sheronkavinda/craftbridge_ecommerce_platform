@@ -148,6 +148,13 @@
                       <p class="mt-0.5 text-sm font-bold text-navy">
                         {{ item.line_total_cents | money: ord.currency }}
                       </p>
+                      @if (card.sellerOrder.status.toLowerCase() === 'delivered') {
+                        <a [routerLink]="['/products', item.product_id, 'review']"
+                           [queryParams]="{ order_item_id: item.id }"
+                           class="mt-1 inline-block text-sm font-semibold text-terracotta underline">
+                          Write a review
+                        </a>
+                      }
                     </div>
                   </div>
                 }
