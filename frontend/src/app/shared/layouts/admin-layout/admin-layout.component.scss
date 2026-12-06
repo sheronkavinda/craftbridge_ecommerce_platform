@@ -8,6 +8,11 @@
 .admin-sidebar {
   width: var(--cb-sidebar-width);
   flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  overflow-y: auto;
   background-color: var(--cb-navy-900);
   color: #f8fafc;
   display: flex;
